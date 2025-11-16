@@ -58,6 +58,36 @@ export interface ImportResult {
   errors: string[];
 }
 
+export interface TemplateAccount {
+  code: string;
+  name: string;
+  account_type: 'Asset' | 'Liability' | 'Equity' | 'Revenue' | 'Expense';
+  description?: string;
+  parent_code?: string;
+}
+
+export interface AccountTemplateIn {
+  name: string;
+  description?: string;
+  category?: string;
+  accounts: TemplateAccount[];
+  is_active?: boolean;
+}
+
+export interface AccountTemplate extends AccountTemplateIn {
+  id: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApplyTemplateResult {
+  status: 'success' | 'partial';
+  created_count: number;
+  error_count: number;
+  created_accounts: Account[];
+  errors: string[];
+}
+
 export interface SearchTransactionsRequest {
   query: string;
   limit?: number;
@@ -277,6 +307,73 @@ class APIClient {
     );
     return response.data;
   }
+
+  // ===== ACCOUNT TEMPLATES =====
+
+  /**
+   * Get all active account templates
+   */
+  async getTemplates(): Promise<AccountTemplate[]> {
+    const response = await this.axiosInstance.get<AccountTemplate[]>(
+      '/templates'
+    );
+    return response.data;
+  }
+
+  /**
+   * Get a specific template by ID
+   */
+  async getTemplate(templateId: number): Promise<AccountTemplate> {
+    const response = await this.axiosInstance.get<AccountTemplate>(
+      `/templates/${templateId}`
+    );
+    return response.data;
+  }
+
+  /**
+   * Create a new account template
+   */
+  async createTemplate(template: AccountTemplateIn): Promise<AccountTemplate> {
+    const response = await this.axiosInstance.post<AccountTemplate>(
+      '/templates',
+      template
+    );
+    return response.data;
+  }
+
+  /**
+   * Update an account template
+   */
+  async updateTemplate(
+    templateId: number,
+    template: AccountTemplateIn
+  ): Promise<AccountTemplate> {
+    const response = await this.axiosInstance.put<AccountTemplate>(
+      `/templates/${templateId}`,
+      template
+    );
+    return response.data;
+  }
+
+  /**
+   * Delete an account template
+   */
+  async deleteTemplate(templateId: number): Promise<{ message: string }> {
+    const response = await this.axiosInstance.delete<{ message: string }>(
+      `/templates/${templateId}`
+    );
+    return response.data;
+  }
+
+  /**
+   * Apply a template to create accounts
+   */
+  async applyTemplate(templateId: number): Promise<ApplyTemplateResult> {
+    const response = await this.axiosInstance.post<ApplyTemplateResult>(
+      `/templates/${templateId}/apply`
+    );
+    return response.data;
+  }
 }
 
 // Export singleton instance
@@ -288,3 +385,4 @@ export function createAPIClient(baseURL: string): APIClient {
 }
 
 export default apiClient;
+

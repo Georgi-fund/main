@@ -61,6 +61,12 @@ def get_account_by_code(db: Session, code: str):
     return db.query(models.Account).filter(models.Account.code == code).first()
 
 
+def get_account_by_name(db: Session, name: str):
+    return db.query(models.Account).filter(models.Account.name == name).first()
+
+
+
+
 def get_accounts(db: Session, skip: int = 0, limit: int = 100):
     return db.query(models.Account).offset(skip).limit(limit).all()
 
@@ -108,3 +114,124 @@ def delete_account(db: Session, account_id: int):
 def get_account_hierarchy(db: Session, parent_id: int = None):
     """Get accounts organized by hierarchy"""
     return db.query(models.Account).filter(models.Account.parent_id == parent_id).all()
+
+
+# Account Template CRUD operations
+def get_template(db: Session, template_id: int):
+    return db.query(models.AccountTemplate).filter(models.AccountTemplate.id == template_id).first()
+
+
+def get_template_by_name(db: Session, name: str):
+    return db.query(models.AccountTemplate).filter(models.AccountTemplate.name == name).first()
+
+
+def get_templates(db: Session, skip: int = 0, limit: int = 100, active_only: bool = True):
+    query = db.query(models.AccountTemplate)
+    if active_only:
+        query = query.filter(models.AccountTemplate.is_active == True)
+    return query.offset(skip).limit(limit).all()
+
+
+def create_template(db: Session, template_in):
+    # Convert Pydantic models to dicts for JSON storage
+    accounts_list = [acc.dict() if hasattr(acc, 'dict') else acc for acc in template_in.accounts]
+    
+    db_template = models.AccountTemplate(
+        name=template_in.name,
+        description=template_in.description,
+        category=template_in.category,
+        accounts=accounts_list,
+        is_active=template_in.is_active,
+    )
+    db.add(db_template)
+    db.commit()
+    db.refresh(db_template)
+    return db_template
+
+
+def update_template(db: Session, template_id: int, template_in):
+    db_template = get_template(db, template_id)
+    if db_template:
+        for field, value in template_in.dict(exclude_unset=True).items():
+            setattr(db_template, field, value)
+        db.commit()
+        db.refresh(db_template)
+    return db_template
+
+
+def delete_template(db: Session, template_id: int):
+    db_template = get_template(db, template_id)
+    if db_template:
+        db.delete(db_template)
+        db.commit()
+    return db_template
+
+
+def apply_template(db: Session, template_id: int) -> tuple[int, list]:
+    """
+    Apply a template by creating accounts from the template definition.
+    Returns (created_count, list of created accounts, errors)
+    """
+    db_template = get_template(db, template_id)
+    if not db_template:
+        raise ValueError("Template not found")
+    
+    created_count = 0
+    created_accounts = []
+    errors = []
+    parent_map = {}  # Maps template parent_code to created account_id
+    
+    try:
+        for template_account in db_template.accounts:
+            # Handle both dict (from JSON) and object formats
+            if isinstance(template_account, dict):
+                code = template_account.get('code')
+                name = template_account.get('name')
+                account_type = template_account.get('account_type')
+                description = template_account.get('description')
+                parent_code = template_account.get('parent_code')
+            else:
+                code = template_account.code
+                name = template_account.name
+                account_type = template_account.account_type
+                description = template_account.description
+                parent_code = template_account.parent_code
+            
+            # Determine parent_id from parent_code
+            parent_id = None
+            if parent_code:
+                if parent_code not in parent_map:
+                    errors.append(f"Parent account '{parent_code}' not found for '{name}'")
+                    continue
+                parent_id = parent_map[parent_code]
+            
+            # Check for duplicate by code or name
+            existing_by_code = get_account_by_code(db, code) if code else None
+            existing_by_name = get_account_by_name(db, name)
+            
+            if existing_by_code:
+                errors.append(f"Account with code '{code}' already exists")
+                continue
+            if existing_by_name:
+                errors.append(f"Account '{name}' already exists")
+                continue
+            
+            # Create account
+            from . import schemas
+            account_in = schemas.AccountIn(
+                name=name,
+                code=code,
+                account_type=account_type,
+                description=description,
+                parent_id=parent_id,
+                is_active=True,
+            )
+            created_account = create_account(db, account_in)
+            created_count += 1
+            created_accounts.append(created_account)
+            parent_map[code] = created_account.id
+    except Exception as e:
+        db.rollback()
+        raise Exception(f"Error applying template: {str(e)}")
+    
+    return created_count, created_accounts, errors

@@ -52,3 +52,33 @@ class TransactionOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class TemplateAccount(BaseModel):
+    code: str
+    name: str
+    account_type: str  # Asset, Liability, Equity, Revenue, Expense
+    description: Optional[str] = None
+    parent_code: Optional[str] = None  # Reference to parent by code within template
+
+
+class AccountTemplateIn(BaseModel):
+    name: str
+    description: Optional[str] = None
+    category: Optional[str] = None
+    accounts: list[TemplateAccount]
+    is_active: bool = True
+
+
+class AccountTemplateOut(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    category: Optional[str] = None
+    accounts: list[TemplateAccount]
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True

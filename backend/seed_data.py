@@ -192,6 +192,125 @@ def seed_journal_entries(db: Session):
     return created_entries
 
 
+def seed_templates(db: Session):
+    """Create default account templates for common business structures"""
+    templates = [
+        {
+            "name": "Basic",
+            "description": "Simple chart of accounts for small business",
+            "category": "small_business",
+            "accounts": [
+                {"code": "1000", "name": "Cash", "account_type": "Asset", "description": "Operating bank account", "parent_code": None},
+                {"code": "1200", "name": "Accounts Receivable", "account_type": "Asset", "description": "Customer invoices", "parent_code": None},
+                {"code": "1500", "name": "Equipment", "account_type": "Asset", "description": "Office and operational equipment", "parent_code": None},
+                {"code": "2000", "name": "Accounts Payable", "account_type": "Liability", "description": "Vendor payables", "parent_code": None},
+                {"code": "3000", "name": "Owner's Capital", "account_type": "Equity", "description": "Owner investment", "parent_code": None},
+                {"code": "4000", "name": "Revenue", "account_type": "Revenue", "description": "Service or product revenue", "parent_code": None},
+                {"code": "5000", "name": "Expenses", "account_type": "Expense", "description": "Operating expenses", "parent_code": None},
+            ],
+        },
+        {
+            "name": "LLC",
+            "description": "Chart of accounts for Limited Liability Company",
+            "category": "llc",
+            "accounts": [
+                {"code": "1010", "name": "Cash - Operating", "account_type": "Asset", "description": "Main business bank account", "parent_code": None},
+                {"code": "1020", "name": "Cash - Reserve", "account_type": "Asset", "description": "Reserve/savings account", "parent_code": None},
+                {"code": "1200", "name": "Accounts Receivable", "account_type": "Asset", "description": "Customer invoices", "parent_code": None},
+                {"code": "1500", "name": "Fixed Assets", "account_type": "Asset", "description": "Equipment and property", "parent_code": None},
+                {"code": "1510", "name": "Accumulated Depreciation", "account_type": "Asset", "description": "Depreciation contra-asset", "parent_code": "1500"},
+                {"code": "2000", "name": "Accounts Payable", "account_type": "Liability", "description": "Vendor payables", "parent_code": None},
+                {"code": "2500", "name": "Member Loans", "account_type": "Liability", "description": "Member loans to LLC", "parent_code": None},
+                {"code": "3000", "name": "Member Capital", "account_type": "Equity", "description": "Member capital contributions", "parent_code": None},
+                {"code": "3100", "name": "Member Distributions", "account_type": "Equity", "description": "Distribution to members", "parent_code": None},
+                {"code": "3200", "name": "Retained Earnings", "account_type": "Equity", "description": "Accumulated profits", "parent_code": None},
+                {"code": "4000", "name": "Sales Revenue", "account_type": "Revenue", "description": "Primary business revenue", "parent_code": None},
+                {"code": "5000", "name": "Cost of Goods Sold", "account_type": "Expense", "description": "Direct production costs", "parent_code": None},
+                {"code": "6000", "name": "Operating Expenses", "account_type": "Expense", "description": "General operating expenses", "parent_code": None},
+                {"code": "6100", "name": "Salaries and Wages", "account_type": "Expense", "description": "Employee compensation", "parent_code": "6000"},
+                {"code": "6200", "name": "Rent and Utilities", "account_type": "Expense", "description": "Office rent and utilities", "parent_code": "6000"},
+                {"code": "6300", "name": "Professional Services", "account_type": "Expense", "description": "Legal, accounting, consulting", "parent_code": "6000"},
+            ],
+        },
+        {
+            "name": "Fund",
+            "description": "Chart of accounts for Private Equity/Venture Fund",
+            "category": "fund",
+            "accounts": [
+                {"code": "1010", "name": "Cash", "account_type": "Asset", "description": "Fund operating cash", "parent_code": None},
+                {"code": "1020", "name": "Investments", "account_type": "Asset", "description": "Portfolio company investments", "parent_code": None},
+                {"code": "1030", "name": "Due from Fund", "account_type": "Asset", "description": "Receivables from fund operations", "parent_code": None},
+                {"code": "2010", "name": "Accounts Payable", "account_type": "Liability", "description": "Operating expenses payable", "parent_code": None},
+                {"code": "2020", "name": "Capital Calls Payable", "account_type": "Liability", "description": "LP capital commitments", "parent_code": None},
+                {"code": "3010", "name": "Capital", "account_type": "Equity", "description": "LP contributed capital", "parent_code": None},
+                {"code": "3020", "name": "Retained Earnings", "account_type": "Equity", "description": "Cumulative fund earnings", "parent_code": None},
+                {"code": "4010", "name": "Investment Income", "account_type": "Revenue", "description": "Gains from investments", "parent_code": None},
+                {"code": "4020", "name": "Management Fees", "account_type": "Revenue", "description": "GP management fees from LPs", "parent_code": None},
+                {"code": "5010", "name": "Operating Expenses", "account_type": "Expense", "description": "Fund operations costs", "parent_code": None},
+                {"code": "5020", "name": "Professional Fees", "account_type": "Expense", "description": "Legal, audit, tax fees", "parent_code": None},
+            ],
+        },
+        {
+            "name": "Service",
+            "description": "Chart of accounts for service-based business",
+            "category": "service",
+            "accounts": [
+                {"code": "1010", "name": "Cash", "account_type": "Asset", "description": "Business bank account", "parent_code": None},
+                {"code": "1200", "name": "Accounts Receivable", "account_type": "Asset", "description": "Client invoices due", "parent_code": None},
+                {"code": "1500", "name": "Office Equipment", "account_type": "Asset", "description": "Computers, furniture, tools", "parent_code": None},
+                {"code": "2000", "name": "Accounts Payable", "account_type": "Liability", "description": "Vendor bills payable", "parent_code": None},
+                {"code": "2100", "name": "Credit Cards Payable", "account_type": "Liability", "description": "Business credit card balance", "parent_code": None},
+                {"code": "3000", "name": "Owner Capital", "account_type": "Equity", "description": "Owner's investment", "parent_code": None},
+                {"code": "3100", "name": "Owner Draws", "account_type": "Equity", "description": "Owner withdrawals", "parent_code": None},
+                {"code": "4000", "name": "Service Revenue", "account_type": "Revenue", "description": "Primary service revenue", "parent_code": None},
+                {"code": "5000", "name": "Subcontractor Costs", "account_type": "Expense", "description": "Freelance/subcontractor costs", "parent_code": None},
+                {"code": "6000", "name": "Operating Expenses", "account_type": "Expense", "description": "General operating costs", "parent_code": None},
+                {"code": "6100", "name": "Salaries", "account_type": "Expense", "description": "Employee salaries", "parent_code": "6000"},
+                {"code": "6200", "name": "Office Rent", "account_type": "Expense", "description": "Office space rent", "parent_code": "6000"},
+                {"code": "6300", "name": "Utilities", "account_type": "Expense", "description": "Electric, water, internet", "parent_code": "6000"},
+                {"code": "6400", "name": "Professional Development", "account_type": "Expense", "description": "Training and certifications", "parent_code": "6000"},
+            ],
+        },
+        {
+            "name": "Retail",
+            "description": "Chart of accounts for retail business",
+            "category": "retail",
+            "accounts": [
+                {"code": "1010", "name": "Cash", "account_type": "Asset", "description": "Cash and bank accounts", "parent_code": None},
+                {"code": "1100", "name": "Inventory", "account_type": "Asset", "description": "Merchandise inventory", "parent_code": None},
+                {"code": "1200", "name": "Accounts Receivable", "account_type": "Asset", "description": "Customer credit sales", "parent_code": None},
+                {"code": "1500", "name": "Store Equipment", "account_type": "Asset", "description": "Cash registers, shelving, fixtures", "parent_code": None},
+                {"code": "2000", "name": "Accounts Payable", "account_type": "Liability", "description": "Supplier invoices payable", "parent_code": None},
+                {"code": "2100", "name": "Sales Tax Payable", "account_type": "Liability", "description": "Sales tax collected", "parent_code": None},
+                {"code": "3000", "name": "Owner Capital", "account_type": "Equity", "description": "Owner investment", "parent_code": None},
+                {"code": "4000", "name": "Sales Revenue", "account_type": "Revenue", "description": "Retail sales", "parent_code": None},
+                {"code": "4100", "name": "Returns and Allowances", "account_type": "Revenue", "description": "Customer returns", "parent_code": None},
+                {"code": "5000", "name": "Cost of Goods Sold", "account_type": "Expense", "description": "Inventory cost", "parent_code": None},
+                {"code": "6000", "name": "Store Rent", "account_type": "Expense", "description": "Physical store rent", "parent_code": None},
+                {"code": "6100", "name": "Salaries", "account_type": "Expense", "description": "Store staff salaries", "parent_code": None},
+                {"code": "6200", "name": "Utilities", "account_type": "Expense", "description": "Electricity, water, heating", "parent_code": None},
+                {"code": "6300", "name": "Marketing", "account_type": "Expense", "description": "Advertising and promotions", "parent_code": None},
+            ],
+        },
+    ]
+    
+    created_templates = []
+    for template_data in templates:
+        # Check if template already exists
+        existing = db.query(models.AccountTemplate).filter(models.AccountTemplate.name == template_data["name"]).first()
+        if existing:
+            continue
+        
+        db_template = models.AccountTemplate(**template_data)
+        db.add(db_template)
+        created_templates.append(template_data["name"])
+    
+    db.commit()
+    if created_templates:
+        print(f"✓ Created {len(created_templates)} account templates: {', '.join(created_templates)}")
+    return created_templates
+
+
 def main():
     """Run all seed operations"""
     db = SessionLocal()
@@ -210,18 +329,21 @@ def main():
             transactions = db.query(models.Transaction).count()
             entries = db.query(models.JournalEntry).count()
             vectors = db.query(models.VectorReference).count()
+            templates = db.query(models.AccountTemplate).count()
             
             print(f"Current database state:")
             print(f"  - {accounts} accounts")
             print(f"  - {transactions} transactions")
             print(f"  - {entries} journal entries")
-            print(f"  - {vectors} vector references\n")
+            print(f"  - {vectors} vector references")
+            print(f"  - {templates} account templates\n")
             return
         
         seed_accounts(db)
         seed_transactions(db)
         seed_vector_references(db)
         seed_journal_entries(db)
+        seed_templates(db)
         
         print("\n✅ Database seeding complete!\n")
         
@@ -230,12 +352,14 @@ def main():
         transactions = db.query(models.Transaction).count()
         entries = db.query(models.JournalEntry).count()
         vectors = db.query(models.VectorReference).count()
+        templates = db.query(models.AccountTemplate).count()
         
         print(f"Database summary:")
         print(f"  - {accounts} accounts")
         print(f"  - {transactions} transactions")
         print(f"  - {entries} journal entries")
-        print(f"  - {vectors} vector references\n")
+        print(f"  - {vectors} vector references")
+        print(f"  - {templates} account templates\n")
         
     except Exception as e:
         print(f"❌ Error during seeding: {e}")

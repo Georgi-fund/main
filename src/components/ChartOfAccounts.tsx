@@ -3,25 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
-import { Search, Plus, Edit2, Trash2, AlertCircle, Download, Upload } from 'lucide-react';
-import { apiClient, Account, AccountIn, ImportResult } from '../lib/api-client';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from './ui/alert-dialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from './ui/dialog';
+import { Search, Plus, Edit2, Trash2, AlertCircle, Download, Upload, Grid, Zap } from 'lucide-react';
+import { apiClient, Account, AccountIn, ImportResult, AccountTemplate, ApplyTemplateResult } from '../lib/api-client';
+import { Modal } from './ui/modal';
 
 export function ChartOfAccounts() {
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -30,11 +14,17 @@ export function ChartOfAccounts() {
   const [searchTerm, setSearchTerm] = useState('');
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
-  const [deleteConfirm, setDeleteConfirm] = useState<Account | null>(null);
   const [importResults, setImportResults] = useState<ImportResult | null>(null);
   const [showImportResults, setShowImportResults] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [templates, setTemplates] = useState<AccountTemplate[]>([]);
+  const [showTemplatesDialog, setShowTemplatesDialog] = useState(false);
+  const [applyingTemplate, setApplyingTemplate] = useState(false);
+  const [templateResults, setTemplateResults] = useState<ApplyTemplateResult | null>(null);
+  const [showTemplateResults, setShowTemplateResults] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<AccountTemplate | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Account | null>(null);
   const [formData, setFormData] = useState<AccountIn>({
     name: '',
     code: '',
@@ -46,6 +36,7 @@ export function ChartOfAccounts() {
   // Load accounts
   useEffect(() => {
     loadAccounts();
+    loadTemplates();
   }, []);
 
   const loadAccounts = async () => {
@@ -60,6 +51,33 @@ export function ChartOfAccounts() {
       console.error('Error loading accounts:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadTemplates = async () => {
+    try {
+      const data = await apiClient.getTemplates();
+      setTemplates(data);
+    } catch (err) {
+      console.error('Error loading templates:', err);
+    }
+  };
+
+  const handleApplyTemplate = async (template: AccountTemplate) => {
+    setSelectedTemplate(template);
+    setApplyingTemplate(true);
+    try {
+      const result = await apiClient.applyTemplate(template.id);
+      setTemplateResults(result);
+      setShowTemplateResults(true);
+      // Reload accounts to show newly created ones
+      await loadAccounts();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to apply template';
+      setError(message);
+      console.error('Error applying template:', err);
+    } finally {
+      setApplyingTemplate(false);
     }
   };
 
@@ -98,7 +116,6 @@ export function ChartOfAccounts() {
     try {
       await apiClient.deleteAccount(account.id);
       setAccounts(accounts.filter((a: Account) => a.id !== account.id));
-      setDeleteConfirm(null);
       setError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to delete account';
@@ -288,87 +305,17 @@ export function ChartOfAccounts() {
               className="hidden"
             />
           </div>
-          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleCreateNew}>
-                <Plus className="w-4 h-4 mr-2" />
-                Add Account
-              </Button>
-            </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{editingAccount ? 'Edit Account' : 'Create New Account'}</DialogTitle>
-              <DialogDescription>
-                {editingAccount ? 'Update account details' : 'Add a new account to the chart of accounts'}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Account Name *</label>
-                              <Input
-                value={formData.name}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g., Operating Cash"
-              />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Account Code</label>
-                <Input
-                  value={formData.code}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, code: e.target.value })}
-                  placeholder="e.g., 1010"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Account Type *</label>
-                <select
-                  value={formData.account_type}
-                  onChange={(e: ChangeEvent<HTMLSelectElement>) => setFormData({ ...formData, account_type: e.target.value as any })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                >
-                  <option value="Asset">Asset</option>
-                  <option value="Liability">Liability</option>
-                  <option value="Equity">Equity</option>
-                  <option value="Revenue">Revenue</option>
-                  <option value="Expense">Expense</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                <Input
-                  value={formData.description}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Account description"
-                />
-              </div>
-              <div>
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={formData.is_active}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, is_active: e.target.checked })}
-                    className="mr-2"
-                  />
-                  <span className="text-sm text-gray-700">Active</span>
-                </label>
-              </div>
-              {error && (
-                <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
-                  <AlertCircle className="w-4 h-4" />
-                  {error}
-                </div>
-              )}
-              <div className="flex gap-3 justify-end">
-                <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
-                <Button className="bg-blue-600 hover:bg-blue-700" onClick={handleSaveAccount}>
-                  {editingAccount ? 'Update' : 'Create'}
-                </Button>
-              </div>
-            </div>
-            </DialogContent>
-          </Dialog>
+          <Button size="sm" variant="outline" type="button" onClick={() => setShowTemplatesDialog(true)}>
+            <Grid className="w-4 h-4 mr-2" />
+            Templates
+          </Button>
+          <Button size="sm" className="bg-blue-600 hover:bg-blue-700" type="button" onClick={handleCreateNew}>
+            <Plus className="w-4 h-4 mr-2" />
+            Add Account
+          </Button>
         </div>
-      </div>      {/* Search */}
+      </div>
+      {/* Search */}
       <Card className="mb-6">
         <CardContent className="p-4">
           <div className="relative">
@@ -439,41 +386,24 @@ export function ChartOfAccounts() {
                             {account.is_active ? 'Active' : 'Inactive'}
                           </Badge>
                         </td>
-                        <td className="px-6 py-4 text-center space-x-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditAccount(account)}
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </Button>
-                          <AlertDialog open={deleteConfirm?.id === account.id} onOpenChange={(open) => !open && setDeleteConfirm(null)}>
+                        <td className="px-6 py-4 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleEditAccount(account)}
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
                               className="text-red-600 hover:text-red-700"
-                              onClick={() => setDeleteConfirm(account)}
+                              onClick={() => setPendingDelete(account)}
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Delete Account</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to delete "{account.name}"? This action cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <div className="flex gap-3 justify-end">
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  className="bg-red-600 hover:bg-red-700"
-                                  onClick={() => handleDeleteAccount(account)}
-                                >
-                                  Delete
-                                </AlertDialogAction>
-                              </div>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -516,69 +446,304 @@ export function ChartOfAccounts() {
         </CardContent>
       </Card>
 
-      {/* Import Results Dialog */}
-      <Dialog open={showImportResults} onOpenChange={setShowImportResults}>
-        <DialogContent className="max-w-2xl max-h-96 overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Import Results</DialogTitle>
-            <DialogDescription>
-              {importResults?.status === 'success' ? (
-                <span className="text-green-600 font-semibold">All accounts imported successfully!</span>
-              ) : (
-                <span className="text-yellow-600 font-semibold">Some accounts were imported with errors</span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          {importResults && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className="p-3 bg-green-50 border border-green-200 rounded">
-                  <p className="text-green-600 font-semibold">{importResults.imported_count}</p>
-                  <p className="text-green-700">Accounts Imported</p>
+      {/* Templates Modal */}
+      <Modal
+        open={showTemplatesDialog}
+        onClose={() => setShowTemplatesDialog(false)}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Grid className="h-5 w-5" />
+            Account Templates
+          </span>
+        }
+        description="Choose a predefined chart of accounts template to quickly set up your accounts"
+        maxWidthClass="max-w-3xl"
+        bodyClassName="max-h-[70vh] overflow-y-auto"
+      >
+        {templates.length === 0 ? (
+          <div className="py-8 text-center text-gray-500">No templates available</div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {templates.map((template) => (
+              <div key={template.id} className="rounded-lg border border-gray-200 p-4 shadow-sm transition hover:bg-gray-50">
+                <div className="mb-3">
+                  <h3 className="font-semibold text-gray-900">{template.name}</h3>
+                  <p className="mt-1 text-sm text-gray-600">{template.description}</p>
+                  {template.category && (
+                    <Badge variant="secondary" className="mt-2 text-xs">
+                      {template.category}
+                    </Badge>
+                  )}
                 </div>
-                {importResults.error_count > 0 && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded">
-                    <p className="text-red-600 font-semibold">{importResults.error_count}</p>
-                    <p className="text-red-700">Errors</p>
+
+                <div className="mb-4">
+                  <p className="mb-2 text-xs text-gray-600">Includes {template.accounts.length} accounts:</p>
+                  <div className="max-h-32 overflow-y-auto rounded bg-gray-50 p-2 text-xs">
+                    <div className="space-y-1">
+                      {template.accounts.map((acc, idx) => (
+                        <div key={idx} className="flex justify-between text-gray-700">
+                          <span>
+                            {acc.code} - {acc.name}
+                          </span>
+                          <span className="text-gray-500">{acc.account_type}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                )}
+                </div>
+
+                <Button
+                  onClick={() => handleApplyTemplate(template)}
+                  disabled={applyingTemplate}
+                  size="sm"
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                >
+                  <Zap className="mr-2 h-4 w-4" />
+                  {applyingTemplate ? 'Applying...' : 'Apply Template'}
+                </Button>
               </div>
+            ))}
+          </div>
+        )}
+      </Modal>
 
-              {importResults.imported_accounts.length > 0 && (
-                <div>
-                  <h4 className="font-semibold text-sm text-gray-900 mb-2">Imported Accounts:</h4>
-                  <div className="space-y-1 max-h-40 overflow-y-auto">
-                    {importResults.imported_accounts.map((account) => (
-                      <div key={account.id} className="text-sm text-gray-600 flex justify-between">
-                        <span>{account.code ? `${account.code} - ` : ''}{account.name}</span>
-                        <span className="text-gray-500">{account.account_type}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {importResults.errors.length > 0 && (
-                <div>
-                  <h4 className="font-semibold text-sm text-red-900 mb-2">Errors:</h4>
-                  <div className="space-y-1 max-h-32 overflow-y-auto">
-                    {importResults.errors.map((error, idx) => (
-                      <div key={idx} className="text-sm text-red-600 flex items-start gap-2">
-                        <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                        <span>{error}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-4">
-                <Button onClick={() => setShowImportResults(false)}>Close</Button>
-              </div>
+      {/* Create/Edit Account Modal */}
+      <Modal
+        open={showCreateDialog}
+        onClose={() => {
+          setShowCreateDialog(false);
+          setEditingAccount(null);
+        }}
+        title={editingAccount ? 'Edit Account' : 'Create New Account'}
+        description={
+          editingAccount
+            ? 'Update account details'
+            : 'Add a new account to the chart of accounts'
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Account Name *</label>
+            <Input
+              value={formData.name}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="e.g., Operating Cash"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Account Code</label>
+            <Input
+              value={formData.code}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, code: e.target.value })}
+              placeholder="e.g., 1010"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Account Type *</label>
+            <select
+              value={formData.account_type}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => setFormData({ ...formData, account_type: e.target.value as any })}
+              className="w-full rounded-md border border-gray-300 px-3 py-2"
+            >
+              <option value="Asset">Asset</option>
+              <option value="Liability">Liability</option>
+              <option value="Equity">Equity</option>
+              <option value="Revenue">Revenue</option>
+              <option value="Expense">Expense</option>
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Description</label>
+            <Input
+              value={formData.description}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Account description"
+            />
+          </div>
+          <div>
+            <label className="flex items-center">
+              <input
+                type="checkbox"
+                checked={formData.is_active}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData({ ...formData, is_active: e.target.checked })}
+                className="mr-2"
+              />
+              <span className="text-sm text-gray-700">Active</span>
+            </label>
+          </div>
+          {error && (
+            <div className="flex items-center gap-2 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4" />
+              {error}
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowCreateDialog(false);
+                setEditingAccount(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={handleSaveAccount}>
+              {editingAccount ? 'Update' : 'Create'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Import Results Modal */}
+      <Modal
+        open={showImportResults}
+        onClose={() => setShowImportResults(false)}
+        title="Import Results"
+        description={
+          importResults?.status === 'success'
+            ? 'All accounts imported successfully!'
+            : 'Some accounts were imported with errors'
+        }
+        maxWidthClass="max-w-2xl"
+        bodyClassName="max-h-96 overflow-y-auto"
+      >
+        {importResults && (
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded border border-green-200 bg-green-50 p-3 text-green-700">
+                <p className="text-2xl font-semibold text-green-600">{importResults.imported_count}</p>
+                <p>Accounts Imported</p>
+              </div>
+              {importResults.error_count > 0 && (
+                <div className="rounded border border-red-200 bg-red-50 p-3 text-red-700">
+                  <p className="text-2xl font-semibold text-red-600">{importResults.error_count}</p>
+                  <p>Errors</p>
+                </div>
+              )}
+            </div>
+
+            {importResults.imported_accounts.length > 0 && (
+              <div>
+                <h4 className="mb-2 font-semibold text-gray-900">Imported Accounts</h4>
+                <div className="max-h-40 space-y-1 overflow-y-auto">
+                  {importResults.imported_accounts.map((account) => (
+                    <div key={account.id} className="flex justify-between text-gray-600">
+                      <span>{account.code ? `${account.code} - ` : ''}{account.name}</span>
+                      <span className="text-gray-500">{account.account_type}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {importResults.errors.length > 0 && (
+              <div>
+                <h4 className="mb-2 font-semibold text-red-900">Errors</h4>
+                <div className="max-h-32 space-y-1 overflow-y-auto">
+                  {importResults.errors.map((importError, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-red-600">
+                      <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                      <span>{importError}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
+              <Button onClick={() => setShowImportResults(false)}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Template Results Modal */}
+      <Modal
+        open={showTemplateResults}
+        onClose={() => setShowTemplateResults(false)}
+        title="Template Applied"
+        description={selectedTemplate ? `${selectedTemplate.name} template has been applied to your chart of accounts` : undefined}
+        maxWidthClass="max-w-xl"
+      >
+        {templateResults && (
+          <div className="space-y-4 text-sm">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-700">
+                <div className="text-3xl font-bold text-green-600">{templateResults.created_count}</div>
+                <div>Accounts Created</div>
+              </div>
+              {templateResults.error_count > 0 && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+                  <div className="text-3xl font-bold text-red-600">{templateResults.error_count}</div>
+                  <div>Errors</div>
+                </div>
+              )}
+            </div>
+
+            {templateResults.created_accounts.length > 0 && (
+              <div>
+                <h4 className="mb-2 font-semibold text-gray-900">Created Accounts</h4>
+                <div className="max-h-40 space-y-1 overflow-y-auto">
+                  {templateResults.created_accounts.map((account) => (
+                    <div key={account.id} className="flex justify-between text-gray-600">
+                      <span>{account.code ? `${account.code} - ` : ''}{account.name}</span>
+                      <span className="text-gray-500">{account.account_type}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {templateResults.errors.length > 0 && (
+              <div>
+                <h4 className="mb-2 font-semibold text-red-900">Errors</h4>
+                <div className="max-h-32 space-y-1 overflow-y-auto">
+                  {templateResults.errors.map((templateError, idx) => (
+                    <div key={idx} className="flex items-start gap-2 text-red-600">
+                      <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                      <span>{templateError}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
+              <Button onClick={() => setShowTemplateResults(false)}>Close</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={!!pendingDelete}
+        onClose={() => setPendingDelete(null)}
+        title="Delete Account"
+        description={pendingDelete ? `Are you sure you want to delete "${pendingDelete.name}"? This action cannot be undone.` : undefined}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            This will permanently remove the account and any associated balances. You can always recreate it later if needed.
+          </p>
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setPendingDelete(null)}>Cancel</Button>
+            <Button
+              className="bg-red-600 hover:bg-red-700"
+              onClick={async () => {
+                if (pendingDelete) {
+                  await handleDeleteAccount(pendingDelete);
+                  setPendingDelete(null);
+                }
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
+

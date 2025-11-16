@@ -485,3 +485,78 @@ async def import_accounts_json(file: UploadFile = File(...), db: Session = Depen
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=400, detail=f"Import failed: {str(e)}")
+
+
+# ============================================================================
+# ACCOUNT TEMPLATES ENDPOINTS
+# ============================================================================
+
+@app.post("/templates", response_model=schemas.AccountTemplateOut)
+def create_template(template: schemas.AccountTemplateIn, db: Session = Depends(get_db)):
+    """Create a new account template"""
+    # Check for duplicate template name
+    existing = crud.get_template_by_name(db, template.name)
+    if existing:
+        raise HTTPException(status_code=400, detail=f"Template '{template.name}' already exists")
+    
+    try:
+        db_template = crud.create_template(db, template)
+        return db_template
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/templates", response_model=list[schemas.AccountTemplateOut])
+def list_templates(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    """List all active account templates"""
+    templates = crud.get_templates(db, skip=skip, limit=limit, active_only=True)
+    return templates
+
+
+@app.get("/templates/{template_id}", response_model=schemas.AccountTemplateOut)
+def get_template(template_id: int, db: Session = Depends(get_db)):
+    """Get a specific account template"""
+    template = crud.get_template(db, template_id)
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return template
+
+
+@app.put("/templates/{template_id}", response_model=schemas.AccountTemplateOut)
+def update_template(template_id: int, template_update: schemas.AccountTemplateIn, db: Session = Depends(get_db)):
+    """Update an account template"""
+    template = crud.update_template(db, template_id, template_update)
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return template
+
+
+@app.delete("/templates/{template_id}")
+def delete_template(template_id: int, db: Session = Depends(get_db)):
+    """Delete an account template"""
+    template = crud.delete_template(db, template_id)
+    if not template:
+        raise HTTPException(status_code=404, detail="Template not found")
+    return {"message": "Template deleted successfully", "id": template_id}
+
+
+@app.post("/templates/{template_id}/apply")
+def apply_template(template_id: int, db: Session = Depends(get_db)):
+    """Apply a template to create accounts in the chart of accounts"""
+    try:
+        created_count, created_accounts, errors = crud.apply_template(db, template_id)
+        return {
+            "status": "success" if not errors else "partial",
+            "created_count": created_count,
+            "error_count": len(errors),
+            "created_accounts": [schemas.AccountOut.from_orm(acc) for acc in created_accounts],
+            "errors": errors
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Failed to apply template: {str(e)}")
+
+

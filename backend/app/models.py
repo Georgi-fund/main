@@ -88,3 +88,15 @@ class AuditLog(Base):
     ip_address = Column(String, nullable=True)
     user_agent = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class AccountTemplate(Base):
+    __tablename__ = "account_templates"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)  # e.g., "Basic", "LLC", "Corporation"
+    description = Column(String, nullable=True)
+    category = Column(String, nullable=True)  # e.g., "small_business", "fund", "service"
+    accounts = Column(JSON, nullable=False)  # List of {code, name, account_type, description, parent_code}
+    is_active = Column(Boolean, default=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
