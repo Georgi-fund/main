@@ -43,7 +43,7 @@
 - [x] **Task 1.3.5:** Set up database backup strategy (dev/staging/prod with scripts, point-in-time recovery)
 - [x] **Task 1.3.6:** Add `transactions` raw payload column and provenance metadata
 - [x] **Task 1.3.7:** Implement `vector_references` linking Postgres record IDs to vector DB ids
-- [ ] **Task 1.3.8:** Create migrations for `journal_entries`, `ai_agent_history`, and `audit_log` explainability fields
+- [x] **Task 1.3.8:** Create migrations for `journal_entries`, `ai_agent_history`, and `audit_log` explainability fields
 
 ---
 

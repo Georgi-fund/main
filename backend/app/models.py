@@ -51,16 +51,40 @@ class JournalEntry(Base):
     id = Column(Integer, primary_key=True, index=True)
     description = Column(String, nullable=True)
     lines = Column(JSON, nullable=True)  # debit/credit lines
+    status = Column(String, default="draft", nullable=False)  # draft, pending_approval, approved, posted, rejected
     posted = Column(Boolean, default=False)
     posted_at = Column(DateTime(timezone=True), nullable=True)
+    approved_by = Column(String, nullable=True)  # user_id
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    rejection_reason = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class AIAgentHistory(Base):
     __tablename__ = "ai_agent_history"
     id = Column(Integer, primary_key=True, index=True)
-    agent_name = Column(String, nullable=True)
+    agent_name = Column(String, nullable=True, index=True)
     action = Column(String, nullable=True)
-    reasoning = Column(JSON, nullable=True)
-    references = Column(JSON, nullable=True)
+    status = Column(String, default="completed", nullable=False)  # pending, in_progress, completed, failed
+    reasoning = Column(JSON, nullable=True)  # Why the agent took this action
+    references = Column(JSON, nullable=True)  # Links to related records (account_ids, txn_ids, etc)
+    result = Column(JSON, nullable=True)  # Result/output of the action
+    error_message = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id = Column(Integer, primary_key=True, index=True)
+    entity_type = Column(String, nullable=False, index=True)  # account, transaction, journal_entry, etc
+    entity_id = Column(Integer, nullable=False, index=True)
+    action = Column(String, nullable=False)  # CREATE, UPDATE, DELETE, POST, APPROVE
+    user_id = Column(String, nullable=True, index=True)
+    old_values = Column(JSON, nullable=True)  # Previous values (for UPDATE)
+    new_values = Column(JSON, nullable=True)  # New values (for UPDATE)
+    change_summary = Column(String, nullable=True)  # Human-readable summary
+    ip_address = Column(String, nullable=True)
+    user_agent = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
