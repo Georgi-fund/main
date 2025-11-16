@@ -61,6 +61,8 @@
           target: 'http://localhost:8003',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
+          secure: false,
+          ws: true,
         },
       },
     },

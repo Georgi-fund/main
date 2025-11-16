@@ -28,6 +28,23 @@ export interface VectorSearchResult {
   similarity_score: number;
 }
 
+export interface AccountIn {
+  name: string;
+  code?: string;
+  account_type: 'Asset' | 'Liability' | 'Equity' | 'Revenue' | 'Expense';
+  description?: string;
+  parent_id?: number | null;
+  is_active?: boolean;
+  meta?: Record<string, any>;
+}
+
+export interface Account extends AccountIn {
+  id: number;
+  balance: number | string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface SearchTransactionsRequest {
   query: string;
   limit?: number;
@@ -131,6 +148,61 @@ class APIClient {
     const response = await this.axiosInstance.post<VectorSearchResult[]>(
       '/search/transactions',
       request
+    );
+    return response.data;
+  }
+
+  /**
+   * List accounts
+   */
+  async listAccounts(skip: number = 0, limit: number = 100, accountType?: string): Promise<Account[]> {
+    const response = await this.axiosInstance.get<Account[]>(
+      '/accounts',
+      { params: { skip, limit, account_type: accountType } }
+    );
+    return response.data;
+  }
+
+  /**
+   * Get account by ID
+   */
+  async getAccount(id: number): Promise<Account> {
+    const response = await this.axiosInstance.get<Account>(`/accounts/${id}`);
+    return response.data;
+  }
+
+  /**
+   * Create account
+   */
+  async createAccount(account: AccountIn): Promise<Account> {
+    const response = await this.axiosInstance.post<Account>('/accounts', account);
+    return response.data;
+  }
+
+  /**
+   * Update account
+   */
+  async updateAccount(id: number, account: AccountIn): Promise<Account> {
+    const response = await this.axiosInstance.put<Account>(`/accounts/${id}`, account);
+    return response.data;
+  }
+
+  /**
+   * Delete account
+   */
+  async deleteAccount(id: number): Promise<{ detail: string }> {
+    const response = await this.axiosInstance.delete<{ detail: string }>(
+      `/accounts/${id}`
+    );
+    return response.data;
+  }
+
+  /**
+   * Get account hierarchy
+   */
+  async getAccountHierarchy(id: number): Promise<{ account: Account; children: Account[] }> {
+    const response = await this.axiosInstance.get<{ account: Account; children: Account[] }>(
+      `/accounts/${id}/hierarchy`
     );
     return response.data;
   }
