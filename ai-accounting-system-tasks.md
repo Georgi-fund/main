@@ -39,7 +39,7 @@
 - [x] **Task 1.3.1:** Design database schema
 - [x] **Task 1.3.2:** Create SQLAlchemy models
 - [x] **Task 1.3.3:** Implement database migrations (Alembic configured, initial migration created)
-- [ ] **Task 1.3.4:** Add sample data for testing
+- [x] **Task 1.3.4:** Add sample data for testing (11 accounts, 4 transactions, 3 journal entries, 6 vector refs)
 - [ ] **Task 1.3.5:** Set up database backup strategy
 - [x] **Task 1.3.6:** Add `transactions` raw payload column and provenance metadata
 - [x] **Task 1.3.7:** Implement `vector_references` linking Postgres record IDs to vector DB ids
