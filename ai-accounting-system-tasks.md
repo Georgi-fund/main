@@ -56,7 +56,7 @@
 - [x] **Task 2.1.4:** Create frontend accounts management interface (React component, full CRUD UI)
 - [x] **Task 2.1.5:** Add account search and filtering (by type, by code, pagination)
 - [x] **Task 2.1.6:** Implement account import/export functionality (CSV/JSON, validation, error handling, UI)
-- [ ] **Task 2.1.7:** Add account templates for common setups
+- [x] **Task 2.1.7:** Add account templates for common setups
 
 ### 2.2 Journal Entries System
 - [ ] **Task 2.2.1:** Create journal entry CRUD operations
@@ -233,7 +233,7 @@
 
 ### Sprint Tasks
 - [ ] **Task 2.1.6:** Implement account import/export functionality
-- [ ] **Task 2.1.7:** Add account templates for common setups
+- [x] **Task 2.1.7:** Add account templates for common setups
 - [ ] **Task 2.2.6:** Add entry templates and recurring entries
 - [ ] **Task 2.2.7:** Implement entry approval workflow
 - [ ] **Task 2.3.5:** Implement bulk transaction import
