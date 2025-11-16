@@ -41,3 +41,13 @@ def link_vector(db: Session, record_type: str, record_id: int, vector_id: str, v
     db.commit()
     db.refresh(ref)
     return ref
+
+
+def get_unlinked_transactions(db: Session, limit: int = 100):
+    """Return transactions that do not have a vector_reference yet.
+
+    This uses a left outer join to find transactions without matching vector_references.
+    """
+    subq = db.query(models.VectorReference.record_id).filter(models.VectorReference.record_type == 'transaction').subquery()
+    return db.query(models.Transaction).filter(~models.Transaction.id.in_(subq)).limit(limit).all()
+

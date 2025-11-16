@@ -77,7 +77,8 @@ def ingest_transaction(txn: schemas.TransactionIn, db: Session = Depends(get_db)
         )
 
         # Link the vector reference in the database
-        crud.link_vector(db, created.id, vector_id, "local_qdrant", {"collection": "transactions"})
+        # record_type='transaction', record_id=created.id
+        crud.link_vector(db, "transaction", created.id, vector_id, "local", {"collection": "transactions"})
     except Exception as e:
         # Log error but don't fail the ingest (vector indexing is async)
         print(f"Warning: vector indexing failed for transaction {created.id}: {e}")
