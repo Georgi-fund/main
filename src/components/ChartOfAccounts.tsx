@@ -1,10 +1,10 @@
-import { useEffect, useState, ChangeEvent } from 'react';
+import { useEffect, useState, ChangeEvent, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Badge } from './ui/badge';
-import { Search, Plus, Edit2, Trash2, AlertCircle } from 'lucide-react';
-import { apiClient, Account, AccountIn } from '../lib/api-client';
+import { Search, Plus, Edit2, Trash2, AlertCircle, Download, Upload } from 'lucide-react';
+import { apiClient, Account, AccountIn, ImportResult } from '../lib/api-client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +31,10 @@ export function ChartOfAccounts() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Account | null>(null);
+  const [importResults, setImportResults] = useState<ImportResult | null>(null);
+  const [showImportResults, setShowImportResults] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [formData, setFormData] = useState<AccountIn>({
     name: '',
     code: '',
@@ -127,6 +131,76 @@ export function ChartOfAccounts() {
     setShowCreateDialog(true);
   };
 
+  const handleExportCSV = async () => {
+    try {
+      setError(null);
+      const blob = await apiClient.exportAccountsCSV();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `accounts_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to export accounts';
+      setError(message);
+    }
+  };
+
+  const handleExportJSON = async () => {
+    try {
+      setError(null);
+      const blob = await apiClient.exportAccountsJSON();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `accounts_${new Date().toISOString().split('T')[0]}.json`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode?.removeChild(link);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to export accounts';
+      setError(message);
+    }
+  };
+
+  const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setImporting(true);
+      setError(null);
+      
+      let result: ImportResult;
+      if (file.name.endsWith('.csv')) {
+        result = await apiClient.importAccountsCSV(file);
+      } else if (file.name.endsWith('.json')) {
+        result = await apiClient.importAccountsJSON(file);
+      } else {
+        throw new Error('File must be CSV or JSON format');
+      }
+
+      setImportResults(result);
+      setShowImportResults(true);
+
+      // Reload accounts if any were imported
+      if (result.imported_count > 0) {
+        setTimeout(() => loadAccounts(), 1000);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to import accounts';
+      setError(message);
+    } finally {
+      setImporting(false);
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
   const formatCurrency = (amount: number | string) => {
     const num = typeof amount === 'string' ? parseFloat(amount) : amount;
     return new Intl.NumberFormat('en-US', {
@@ -179,13 +253,48 @@ export function ChartOfAccounts() {
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Chart of Accounts</h2>
           <p className="text-gray-600">Manage your fund's accounting structure</p>
         </div>
-        <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-          <DialogTrigger asChild>
-            <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleCreateNew}>
-              <Plus className="w-4 h-4 mr-2" />
-              Add Account
+        <div className="flex gap-2">
+          <div className="flex gap-1 border border-gray-200 rounded-lg p-1 bg-gray-50">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleExportCSV}
+              title="Export as CSV"
+            >
+              <Download className="w-4 h-4" />
             </Button>
-          </DialogTrigger>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleExportJSON}
+              title="Export as JSON"
+            >
+              <Download className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+              title="Import accounts"
+            >
+              <Upload className="w-4 h-4" />
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.json"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+          </div>
+          <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleCreateNew}>
+                <Plus className="w-4 h-4 mr-2" />
+                Add Account
+              </Button>
+            </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{editingAccount ? 'Edit Account' : 'Create New Account'}</DialogTitle>
@@ -256,11 +365,10 @@ export function ChartOfAccounts() {
                 </Button>
               </div>
             </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      {/* Search */}
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>      {/* Search */}
       <Card className="mb-6">
         <CardContent className="p-4">
           <div className="relative">
@@ -378,7 +486,7 @@ export function ChartOfAccounts() {
       })}
 
       {/* Account Numbering Guide */}
-      <Card className="bg-blue-50 border-blue-200">
+      <Card className="bg-blue-50 border-blue-200 mb-6">
         <CardHeader>
           <CardTitle className="text-sm text-blue-900">Account Numbering Convention</CardTitle>
         </CardHeader>
@@ -407,6 +515,70 @@ export function ChartOfAccounts() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Import Results Dialog */}
+      <Dialog open={showImportResults} onOpenChange={setShowImportResults}>
+        <DialogContent className="max-w-2xl max-h-96 overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Import Results</DialogTitle>
+            <DialogDescription>
+              {importResults?.status === 'success' ? (
+                <span className="text-green-600 font-semibold">All accounts imported successfully!</span>
+              ) : (
+                <span className="text-yellow-600 font-semibold">Some accounts were imported with errors</span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {importResults && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="p-3 bg-green-50 border border-green-200 rounded">
+                  <p className="text-green-600 font-semibold">{importResults.imported_count}</p>
+                  <p className="text-green-700">Accounts Imported</p>
+                </div>
+                {importResults.error_count > 0 && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded">
+                    <p className="text-red-600 font-semibold">{importResults.error_count}</p>
+                    <p className="text-red-700">Errors</p>
+                  </div>
+                )}
+              </div>
+
+              {importResults.imported_accounts.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-sm text-gray-900 mb-2">Imported Accounts:</h4>
+                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                    {importResults.imported_accounts.map((account) => (
+                      <div key={account.id} className="text-sm text-gray-600 flex justify-between">
+                        <span>{account.code ? `${account.code} - ` : ''}{account.name}</span>
+                        <span className="text-gray-500">{account.account_type}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {importResults.errors.length > 0 && (
+                <div>
+                  <h4 className="font-semibold text-sm text-red-900 mb-2">Errors:</h4>
+                  <div className="space-y-1 max-h-32 overflow-y-auto">
+                    {importResults.errors.map((error, idx) => (
+                      <div key={idx} className="text-sm text-red-600 flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                        <span>{error}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-4">
+                <Button onClick={() => setShowImportResults(false)}>Close</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

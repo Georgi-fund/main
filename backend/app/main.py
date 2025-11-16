@@ -1,6 +1,10 @@
-from fastapi import FastAPI, Depends, HTTPException, Request, Header
+from fastapi import FastAPI, Depends, HTTPException, Request, Header, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 import os
+import io
+import csv
+import json
 from sqlalchemy.orm import Session
 from . import models, schemas, crud
 from .database import engine, get_db
@@ -226,3 +230,258 @@ def get_account_hierarchy(account_id: int, db: Session = Depends(get_db)):
         "account": account,
         "children": children,
     }
+
+
+# ============ Account Import/Export Endpoints ============
+
+@app.get("/accounts/export/csv")
+def export_accounts_csv(account_type: str = None, db: Session = Depends(get_db)):
+    """Export accounts as CSV file"""
+    query = db.query(models.Account)
+    if account_type:
+        query = query.filter(models.Account.account_type == account_type)
+    
+    accounts = query.all()
+    
+    # Create CSV in memory
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Code", "Name", "Type", "Description", "Parent ID", "Active", "Balance"])
+    
+    for account in accounts:
+        writer.writerow([
+            account.id,
+            account.code or "",
+            account.name,
+            account.account_type,
+            account.description or "",
+            account.parent_id or "",
+            "Yes" if account.is_active else "No",
+            str(account.balance) if account.balance else "0.00"
+        ])
+    
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=accounts_export.csv"}
+    )
+
+
+@app.get("/accounts/export/json")
+def export_accounts_json(account_type: str = None, db: Session = Depends(get_db)):
+    """Export accounts as JSON file"""
+    query = db.query(models.Account)
+    if account_type:
+        query = query.filter(models.Account.account_type == account_type)
+    
+    accounts = query.all()
+    accounts_data = []
+    
+    for account in accounts:
+        accounts_data.append({
+            "id": account.id,
+            "code": account.code,
+            "name": account.name,
+            "account_type": account.account_type,
+            "description": account.description,
+            "parent_id": account.parent_id,
+            "is_active": account.is_active,
+            "balance": str(account.balance) if account.balance else "0.00",
+            "created_at": account.created_at.isoformat() if account.created_at else None,
+            "updated_at": account.updated_at.isoformat() if account.updated_at else None,
+        })
+    
+    json_output = json.dumps(accounts_data, indent=2)
+    
+    return StreamingResponse(
+        iter([json_output]),
+        media_type="application/json",
+        headers={"Content-Disposition": "attachment; filename=accounts_export.json"}
+    )
+
+
+@app.post("/accounts/import/csv")
+async def import_accounts_csv(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Import accounts from CSV file
+    
+    Expected CSV format: Code,Name,Type,Description,ParentID,Active
+    - Code: Account code (optional)
+    - Name: Account name (required)
+    - Type: Asset/Liability/Equity/Revenue/Expense (required)
+    - Description: Account description (optional)
+    - ParentID: Parent account ID (optional)
+    - Active: Yes/No (optional, defaults to Yes)
+    """
+    if not file.filename.endswith('.csv'):
+        raise HTTPException(status_code=400, detail="File must be CSV format")
+    
+    try:
+        contents = await file.read()
+        text = contents.decode('utf-8')
+        reader = csv.DictReader(io.StringIO(text))
+        
+        imported_accounts = []
+        errors = []
+        
+        for row_num, row in enumerate(reader, start=2):  # start=2 because row 1 is header
+            try:
+                account_type = row.get('Type', '').strip()
+                if account_type not in ['Asset', 'Liability', 'Equity', 'Revenue', 'Expense']:
+                    errors.append(f"Row {row_num}: Invalid account type '{account_type}'")
+                    continue
+                
+                name = row.get('Name', '').strip()
+                if not name:
+                    errors.append(f"Row {row_num}: Name is required")
+                    continue
+                
+                # Check for duplicate name
+                existing = db.query(models.Account).filter(models.Account.name == name).first()
+                if existing:
+                    errors.append(f"Row {row_num}: Account '{name}' already exists")
+                    continue
+                
+                parent_id = None
+                parent_id_str = row.get('ParentID', '').strip()
+                if parent_id_str:
+                    try:
+                        parent_id = int(parent_id_str)
+                        parent = db.query(models.Account).filter(models.Account.id == parent_id).first()
+                        if not parent:
+                            errors.append(f"Row {row_num}: Parent account ID {parent_id} not found")
+                            continue
+                    except ValueError:
+                        errors.append(f"Row {row_num}: Invalid parent ID '{parent_id_str}'")
+                        continue
+                
+                is_active = row.get('Active', 'Yes').strip().lower() in ['yes', 'true', '1']
+                
+                new_account = models.Account(
+                    code=row.get('Code', '').strip() or None,
+                    name=name,
+                    account_type=account_type,
+                    description=row.get('Description', '').strip() or None,
+                    parent_id=parent_id,
+                    is_active=is_active,
+                    balance=0.00
+                )
+                
+                db.add(new_account)
+                db.flush()  # Get the ID without committing
+                imported_accounts.append({
+                    "id": new_account.id,
+                    "name": new_account.name,
+                    "code": new_account.code,
+                    "account_type": new_account.account_type
+                })
+                
+            except Exception as e:
+                errors.append(f"Row {row_num}: {str(e)}")
+        
+        db.commit()
+        
+        return {
+            "status": "success" if not errors else "partial",
+            "imported_count": len(imported_accounts),
+            "error_count": len(errors),
+            "imported_accounts": imported_accounts,
+            "errors": errors
+        }
+        
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="File must be valid UTF-8 CSV")
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Import failed: {str(e)}")
+
+
+@app.post("/accounts/import/json")
+async def import_accounts_json(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Import accounts from JSON file
+    
+    Expected JSON format: Array of objects with fields:
+    - code: Account code (optional)
+    - name: Account name (required)
+    - account_type: Asset/Liability/Equity/Revenue/Expense (required)
+    - description: Account description (optional)
+    - parent_id: Parent account ID (optional)
+    - is_active: Boolean (optional, defaults to true)
+    """
+    if not file.filename.endswith('.json'):
+        raise HTTPException(status_code=400, detail="File must be JSON format")
+    
+    try:
+        contents = await file.read()
+        data = json.loads(contents.decode('utf-8'))
+        
+        if not isinstance(data, list):
+            raise HTTPException(status_code=400, detail="JSON must be an array of account objects")
+        
+        imported_accounts = []
+        errors = []
+        
+        for idx, item in enumerate(data):
+            try:
+                account_type = item.get('account_type', '').strip()
+                if account_type not in ['Asset', 'Liability', 'Equity', 'Revenue', 'Expense']:
+                    errors.append(f"Item {idx}: Invalid account type '{account_type}'")
+                    continue
+                
+                name = item.get('name', '').strip()
+                if not name:
+                    errors.append(f"Item {idx}: Name is required")
+                    continue
+                
+                # Check for duplicate name
+                existing = db.query(models.Account).filter(models.Account.name == name).first()
+                if existing:
+                    errors.append(f"Item {idx}: Account '{name}' already exists")
+                    continue
+                
+                parent_id = item.get('parent_id')
+                if parent_id:
+                    parent = db.query(models.Account).filter(models.Account.id == parent_id).first()
+                    if not parent:
+                        errors.append(f"Item {idx}: Parent account ID {parent_id} not found")
+                        continue
+                
+                is_active = item.get('is_active', True)
+                
+                new_account = models.Account(
+                    code=item.get('code') or None,
+                    name=name,
+                    account_type=account_type,
+                    description=item.get('description') or None,
+                    parent_id=parent_id,
+                    is_active=is_active,
+                    balance=0.00
+                )
+                
+                db.add(new_account)
+                db.flush()
+                imported_accounts.append({
+                    "id": new_account.id,
+                    "name": new_account.name,
+                    "code": new_account.code,
+                    "account_type": new_account.account_type
+                })
+                
+            except Exception as e:
+                errors.append(f"Item {idx}: {str(e)}")
+        
+        db.commit()
+        
+        return {
+            "status": "success" if not errors else "partial",
+            "imported_count": len(imported_accounts),
+            "error_count": len(errors),
+            "imported_accounts": imported_accounts,
+            "errors": errors
+        }
+        
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid JSON format")
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=f"Import failed: {str(e)}")

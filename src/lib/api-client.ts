@@ -45,6 +45,19 @@ export interface Account extends AccountIn {
   updated_at: string;
 }
 
+export interface ImportResult {
+  status: 'success' | 'partial';
+  imported_count: number;
+  error_count: number;
+  imported_accounts: Array<{
+    id: number;
+    name: string;
+    code?: string;
+    account_type: string;
+  }>;
+  errors: string[];
+}
+
 export interface SearchTransactionsRequest {
   query: string;
   limit?: number;
@@ -203,6 +216,64 @@ class APIClient {
   async getAccountHierarchy(id: number): Promise<{ account: Account; children: Account[] }> {
     const response = await this.axiosInstance.get<{ account: Account; children: Account[] }>(
       `/accounts/${id}/hierarchy`
+    );
+    return response.data;
+  }
+
+  /**
+   * Export accounts as CSV
+   */
+  async exportAccountsCSV(accountType?: string): Promise<Blob> {
+    const response = await this.axiosInstance.get('/accounts/export/csv', {
+      params: accountType ? { account_type: accountType } : {},
+      responseType: 'blob',
+    });
+    return response.data;
+  }
+
+  /**
+   * Export accounts as JSON
+   */
+  async exportAccountsJSON(accountType?: string): Promise<Blob> {
+    const response = await this.axiosInstance.get('/accounts/export/json', {
+      params: accountType ? { account_type: accountType } : {},
+      responseType: 'blob',
+    });
+    return response.data;
+  }
+
+  /**
+   * Import accounts from CSV
+   */
+  async importAccountsCSV(file: File): Promise<ImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await this.axiosInstance.post<ImportResult>(
+      '/accounts/import/csv',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+    return response.data;
+  }
+
+  /**
+   * Import accounts from JSON
+   */
+  async importAccountsJSON(file: File): Promise<ImportResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await this.axiosInstance.post<ImportResult>(
+      '/accounts/import/json',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
     );
     return response.data;
   }
