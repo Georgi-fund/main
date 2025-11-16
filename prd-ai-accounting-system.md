@@ -5,11 +5,19 @@
 
 **Product Name:** AI Accounting System  
 **Version:** 1.0.0  
-**Date:** July 27, 2025  
-**Author:** AI Development Team  
+**Date:** November, 2025  
+**Author:** @Tsolmon17 
 
 #### 1.1 Product Vision
-The AI Accounting System is a comprehensive financial management platform designed to provide enterprise-grade accounting capabilities with AI-powered insights, specifically tailored for Venture Capital and Private Equity firms. The system aims to replace traditional accounting software with a modern, cloud-based solution that offers real-time financial reporting, automated transaction processing, and intelligent financial analysis.
+The AI Accounting System is a next-generation, AI-native financial management platform purpose-built for Venture Capital and Private Equity firms. Unlike traditional accounting software, this system leverages autonomous AI agents to process both structured and unstructured financial data with human-level contextual understanding. 
+
+The platform features:
+- **Semantic Search Capability:** Natural language queries across all financial data with contextual understanding
+- **Autonomous Journal Entry Generation:** AI agents autonomously analyze and process structured data (bank statements, bank feeds) and unstructured data (emails, documents, financial statements, cap tables) to generate fully accurate journal entries without human intervention
+- **Contextual Financial Intelligence:** The system maintains complete business context similar to a human accountant, understanding entity relationships, transaction purposes, and accounting implications
+- **Full Financial Automation:** Replaces manual accounting workflows with AI agents that make independent, intelligent decisions while maintaining comprehensive audit trails and compliance requirements
+
+The system delivers enterprise-grade accounting capabilities through continuous AI processing rather than manual data entry, enabling real-time financial reporting, predictive analysis, and compliance-ready financial records at scale.
 
 #### 1.2 Problem Statement
 Current accounting systems lack:
@@ -21,11 +29,39 @@ Current accounting systems lack:
 - Comprehensive audit trails and compliance features
 
 #### 1.3 Solution Overview
-A full-stack web application built with:
+A full-stack AI-native web application architected to enable autonomous accounting agent capabilities:
+
+**Core Architecture:**
 - **Backend:** FastAPI with SQLAlchemy ORM
 - **Frontend:** React with Material-UI
-- **Database:** SQLite (development) / PostgreSQL (production)
-- **AI Features:** Automated categorization, anomaly detection, financial forecasting
+- **Primary Database:** PostgreSQL (production) with JSON/JSONB support for flexible data structures
+- **Vector Database:** Integrated vector store (Pinecone, Qdrant, or Weaviate) for semantic search and AI agent reasoning
+- **Development Database:** SQLite with vector extensions (for prototyping)
+
+**AI-Native Database Design:**
+To enable true autonomous accounting agent capabilities and semantic search, the system uses a hybrid data architecture combining traditional relational storage with vector embeddings:
+
+1. **Hybrid Data Model:**
+   - Structured accounting data (accounts, transactions, journal entries) stored in PostgreSQL with normalization
+   - Multi-dimensional vector embeddings created for all financial records capturing:
+     - Numeric fields (amounts, dates) encoded with specialized techniques (sinusoidal encodings for seasonality)
+     - Unstructured text (vendor names, transaction memos, descriptions) embedded using LLM-based embeddings
+     - Semantic meaning of accounting classifications and business context
+   
+2. **Vector Embeddings Enable:**
+   - Semantic search across all financial data (e.g., "Find transactions related to office supplies" vs exact name matching)
+   - Fuzzy matching and typo tolerance for vendor and account names
+   - Anomaly detection by identifying transactions far from normal clusters
+   - Intelligent transaction categorization and vendor matching
+   - Autonomous agent reasoning with full financial context
+
+3. **AI Agent Processing Pipeline:**
+   - Agents query vector database to understand existing patterns, similar transactions, and business context
+   - Vectors provide sub-linear similarity searches over large datasets enabling real-time processing
+   - Combined with structured SQL queries for precision when needed
+   - Agents generate autonomous journal entries with full contextual understanding
+
+**AI Features:** Autonomous journal entry generation from structured/unstructured data, semantic search with natural language queries, anomaly detection, intelligent transaction categorization, contextual financial forecasting
 
 ### 2. Product Goals & Success Metrics
 
@@ -167,22 +203,99 @@ A full-stack web application built with:
 #### 6.1 Technology Stack
 - **Backend:** FastAPI, SQLAlchemy, Python 3.13
 - **Frontend:** React 18, Material-UI, TypeScript
-- **Database:** SQLite (dev), PostgreSQL (prod)
-- **AI/ML:** TensorFlow, scikit-learn
-- **Deployment:** Docker, Kubernetes
-- **Monitoring:** Prometheus, Grafana
+- **Primary Database:** PostgreSQL (prod) with JSON/JSONB support, SQLite with vector extensions (dev)
+- **Vector Database:** Pinecone, Qdrant, or Weaviate for semantic search and embeddings
+- **Embedding Models:** OpenAI text-embedding-3, open-source alternatives (BAAI/bge-large-en)
+- **AI Agents:** LangChain, Anthropic Claude API, or open-source LLMs
+- **Vector Search Libraries:** HNSW (Hierarchical Navigable Small Worlds), FAISS for local search
+- **Data Processing:** Apache Spark for batch vector generation and updates
+- **Deployment:** Docker, Kubernetes with GPU support for embeddings
+- **Monitoring:** Prometheus, Grafana, vector database-specific observability tools
 
 #### 6.2 System Architecture
+
+#### 6.2 System Architecture - AI-Native Design
+
+The system architecture implements a hybrid approach combining relational and vector databases to enable autonomous AI accounting agents:
+
+**Data Flow:**
+1. **Ingestion Layer:** Bank feeds, documents, and structured data are ingested via API
+2. **Vectorization Pipeline:** All financial records are converted to multi-dimensional embeddings capturing both numeric and semantic meaning
+3. **Storage Layer:** Structured data in PostgreSQL, vector embeddings in dedicated vector database with metadata filtering
+4. **AI Agent Layer:** Agents query vectors to understand context, similar transactions, and business patterns
+5. **Decision Layer:** Agents generate autonomous journal entries with full financial context
+6. **Output Layer:** Entries recorded in ledger with complete audit trail
+
 ```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   React Frontend│    │   FastAPI Backend│    │   SQLite/PostgreSQL│
-│                 │    │                 │    │                 │
-│ - Material-UI   │◄──►│ - REST API      │◄──►│ - Accounting DB │
-│ - TypeScript    │    │ - SQLAlchemy    │    │ - Audit Logs    │
-│ - Responsive    │    │ - AI Services   │    │ - User Data     │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
+┌──────────────────────────┐
+│   React Frontend         │
+│ - Semantic Search        │
+│ - Natural Language Query │
+└──────────┬───────────────┘
+                │
+       ┌─────▼──────────────────────────────────────────┐
+       │    FastAPI Backend & AI Orchestration         │
+       │  ┌─────────────────────────────────────────┐  │
+       │  │ REST API + LLM Agent Orchestration      │  │
+       │  │ - Intent extraction                     │  │
+       │  │ - Multi-agent coordination              │  │
+       │  │ - Context assembly                      │  │
+       │  └─────────────────────────────────────────┘  │
+       │  ┌─────────────────────────────────────────┐  │
+       │  │ Embedding Service                       │  │
+       │  │ - Vector generation (768-1536 dims)    │  │
+       │  │ - Encoding strategies for all types    │  │
+       │  └─────────────────────────────────────────┘  │
+       └─────┬────────────────────┬────────────────────┘
+                │                    │
+      ┌──────▼────────┐    ┌──────▼────────────────┐
+      │  PostgreSQL   │    │  Vector Database     │
+      │               │    │  (Qdrant/Pinecone)   │
+      │ Relational    │    │                      │
+      │ - Accounts    │    │ Semantic Search      │
+      │ - Ledgers     │    │ - 768-1536 dims      │
+      │ - Journals    │    │ - HNSW Index         │
+      │ - Audit Trail │    │ - Metadata Filtering │
+      │               │    │ - Similarity Ranking │
+      └───────────────┘    └──────────────────────┘
 ```
 
+**Vector Embeddings Strategy:**
+- Numeric fields (amounts, dates): Sinusoidal encodings to capture periodicity
+- Text fields (vendor names, descriptions): LLM-based embeddings (768-1536 dimensions)
+- Categorical fields: One-hot encoding combined with semantic understanding
+- Composite vectors: Aggregated transaction-level vectors combining all fields
+
+**AI Agent Capabilities:**
+- Semantic search with natural language ("Find office supply expenses for November")
+- Intelligent categorization via vector similarity to historical patterns
+- Anomaly detection by identifying outliers in embedding space
+- Fuzzy matching tolerating typos and name variations
+- Context-aware autonomous journal entry generation
+
+#### 6.3 Database Schema - AI-Native Design
+
+**Hybrid Relational-Vector Approach:**
+
+- **PostgreSQL Tables** (Structured Data):
+   - `accounts`: Chart of accounts with metadata
+   - `transactions`: Raw transactions from bank feeds
+   - `journal_entries`: Posted entries with agent attribution
+   - `vector_references`: Links between records and their embeddings
+   - `audit_log`: Complete audit trail for all operations
+   - `ai_agent_history`: Agent decisions and reasoning (for explainability)
+
+- **Vector Database Collections** (Semantic Data):
+   - `transaction_vectors`: Embeddings for all transactions (for similarity search and categorization)
+   - `account_vectors`: Embeddings for accounts (for semantic account matching)
+   - `vendor_vectors`: Embeddings for vendors (for fuzzy matching and deduplication)
+   - `journal_entry_vectors`: Embeddings for posted entries (for pattern recognition)
+   - Each embedding includes metadata: record_id, timestamp, account_type, amount_range, etc.
+
+**Query Pattern Examples:**
+- SQL: Exact match for specific account ID and date range
+- Vector: "Find all office supply transactions regardless of vendor name variations"
+- Hybrid: Combine date range filter (SQL) with semantic similarity (Vector)
 ### 7. User Stories
 
 #### 7.1 Financial Controller Stories
