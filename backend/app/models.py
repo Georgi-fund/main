@@ -10,7 +10,7 @@ class Account(Base):
     name = Column(String, unique=True, index=True)
     code = Column(String, nullable=True)
     parent_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
-    metadata = Column(JSON, nullable=True)
+    meta = Column(JSON, nullable=True)
 
 
 class Transaction(Base):
@@ -22,6 +22,7 @@ class Transaction(Base):
     amount = Column(Numeric, nullable=True)
     currency = Column(String, nullable=True)
     txn_date = Column(DateTime(timezone=True), server_default=func.now())
+    description = Column(String, nullable=True)
     raw_payload = Column(JSON, nullable=True)
     provenance = Column(JSON, nullable=True)
     idempotency_key = Column(String, unique=True, index=True)
@@ -35,7 +36,7 @@ class VectorReference(Base):
     record_id = Column(Integer, index=True)
     vector_id = Column(String, index=True)
     vector_db = Column(String, default="local")
-    metadata = Column(JSON, nullable=True)
+    meta = Column(JSON, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 

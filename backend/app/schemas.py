@@ -6,21 +6,22 @@ from datetime import datetime
 class TransactionIn(BaseModel):
     provider: str
     provider_txn_id: str
-    amount: Optional[float]
-    currency: Optional[str]
-    txn_date: Optional[datetime]
-    raw_payload: Optional[Any]
-    provenance: Optional[Any]
+    amount: Optional[float] = None
+    currency: Optional[str] = None
+    txn_date: Optional[datetime] = None
+    description: Optional[str] = None
+    raw_payload: Optional[Any] = None
+    provenance: Optional[Any] = None
 
 
 class TransactionOut(BaseModel):
     id: int
     provider: str
     provider_txn_id: str
-    amount: Optional[float]
-    currency: Optional[str]
-    txn_date: Optional[datetime]
-    idempotency_key: Optional[str]
+    amount: Optional[float] = None
+    currency: Optional[str] = None
+    txn_date: Optional[datetime] = None
+    idempotency_key: Optional[str] = None
 
     class Config:
-        orm_mode = True
+        from_attributes = True
