@@ -53,7 +53,7 @@
 - [x] **Task 2.1.1:** Create accounts CRUD operations (5 endpoints: POST, GET list, GET one, PUT, DELETE)
 - [x] **Task 2.1.2:** Implement account hierarchy structure (parent_id support, GET hierarchy endpoint)
 - [x] **Task 2.1.3:** Add account type validation (Asset, Liability, Equity, Revenue, Expense)
-- [ ] **Task 2.1.4:** Create frontend accounts management interface
+- [x] **Task 2.1.4:** Create frontend accounts management interface (React component, full CRUD UI)
 - [x] **Task 2.1.5:** Add account search and filtering (by type, by code, pagination)
 - [ ] **Task 2.1.6:** Implement account import/export functionality
 - [ ] **Task 2.1.7:** Add account templates for common setups
