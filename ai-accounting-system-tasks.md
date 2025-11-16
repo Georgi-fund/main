@@ -38,9 +38,9 @@
 ### 1.3 Database & Data Models
 - [x] **Task 1.3.1:** Design database schema
 - [x] **Task 1.3.2:** Create SQLAlchemy models
-- [x] **Task 1.3.3:** Implement database migrations (Alembic configured, initial migration created)
-- [x] **Task 1.3.4:** Add sample data for testing (11 accounts, 4 transactions, 3 journal entries, 6 vector refs)
-- [x] **Task 1.3.5:** Set up database backup strategy (dev/staging/prod with scripts, point-in-time recovery)
+- [x] **Task 1.3.3:** Implement database migrations (Alembic configured, 2 migrations applied)
+- [x] **Task 1.3.4:** Add sample data for testing (11 accounts, 4 transactions, 3 entries, 6 vectors)
+- [x] **Task 1.3.5:** Set up database backup strategy (scripts, automation, disaster recovery)
 - [x] **Task 1.3.6:** Add `transactions` raw payload column and provenance metadata
 - [x] **Task 1.3.7:** Implement `vector_references` linking Postgres record IDs to vector DB ids
 - [x] **Task 1.3.8:** Create migrations for `journal_entries`, `ai_agent_history`, and `audit_log` explainability fields
