@@ -90,6 +90,29 @@ Detailed sprint planning for the current development phase (July 27 - August 10,
 3. **Follow Task Structure:** Use the detailed task breakdown for implementation
 4. **Track Progress:** Update task completion status regularly
 
+## Backend (Development)
+
+This repository includes a minimal FastAPI backend scaffold for development located in the `backend/` folder.
+
+Key points:
+- FastAPI server (`backend/app/main.py`) with health and transaction ingest endpoints
+- SQLAlchemy models for `accounts`, `transactions`, `journal_entries`, `vector_references`, and `ai_agent_history`
+- Simple idempotency handling for transaction ingest and a `create_tables.py` helper to initialize a local SQLite dev DB
+
+Run locally (development):
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+python backend/create_tables.py
+uvicorn backend.app.main:app --reload --port 8003
+```
+
+Notes:
+- Use PostgreSQL + Alembic for production deployments; the scaffold is a starting point.
+- The `backend/sql/pg_schema.sql` file contains a production-ready Postgres DDL for the hybrid relational + vector model.
+
 ### For Project Managers
 1. **Monitor Progress:** Use the comprehensive task list for tracking
 2. **Plan Sprints:** Reference current sprint for detailed planning
@@ -170,6 +193,6 @@ Detailed sprint planning for the current development phase (July 27 - August 10,
 
 ---
 
-**Last Updated:** July 27, 2025  
-**Next Review:** August 3, 2025  
+**Last Updated:** November 16, 2025  
+**Next Review:** November 30, 2025  
 **Project Manager:** AI Development Team 
