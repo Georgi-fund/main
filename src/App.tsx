@@ -25,6 +25,7 @@ import { Reconcile } from './components/Reconcile';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { Compliance } from './components/Compliance';
+import { APIIntegrationTest } from './components/APIIntegrationTest';
 import { AccountingProvider } from './lib/AccountingContext';
 
 export default function App() {
@@ -34,6 +35,8 @@ export default function App() {
     switch (activeView) {
       case 'dashboard':
         return <Dashboard />;
+      case 'api-test':
+        return <APIIntegrationTest />;
       case 'fund-docs':
         return <FundDocs />;
       case 'investment-docs':

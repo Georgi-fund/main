@@ -45,6 +45,7 @@ export function Sidebar({ activeView, onViewChange }: SidebarProps) {
 
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'api-test', label: 'API Integration Test', icon: Search },
   ];
 
   const fundsItems = [
