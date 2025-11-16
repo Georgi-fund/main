@@ -69,12 +69,15 @@ Detailed sprint planning for the current development phase (July 27 - August 10,
 
 ## 🎯 Current Project Status
 
-### ✅ Completed
-- **Backend Infrastructure:** FastAPI with SQLAlchemy ORM
-- **Frontend Infrastructure:** React with Material-UI
-- **Database:** SQLite operational with all core models
-- **Core API Endpoints:** Accounts, Funds, Journal Entries, Transactions
-- **Basic UI:** Dashboard with statistics and data display
+### ✅ Completed (Current)
+- **Backend infrastructure scaffold:** FastAPI application, health and ingest endpoints, CORS
+- **ORM & data models:** SQLAlchemy models for accounts, transactions, journal_entries, vector_references, ai_agent_history
+- **Database design:** Initial schema design and Postgres DDL (`backend/sql/pg_schema.sql`)
+- **Idempotent ingest:** Transaction ingest endpoint with idempotency handling and raw payload/provenance fields
+
+### 🔄 In Progress
+- **Phase 1 remaining items:** vector DB integration, embedding generation service, migrations and production DB hardening
+- **Phase 2:** Core Accounting Features (frontend components, account CRUD, journal entry UI)
 
 ### 🔄 In Progress (Phase 2)
 - **Chart of Accounts:** Import/export functionality, templates
