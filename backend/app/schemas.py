@@ -1,6 +1,33 @@
 from typing import Optional, Any
 from pydantic import BaseModel
 from datetime import datetime
+from decimal import Decimal
+
+
+class AccountIn(BaseModel):
+    name: str
+    code: Optional[str] = None
+    account_type: str  # Asset, Liability, Equity, Revenue, Expense
+    description: Optional[str] = None
+    parent_id: Optional[int] = None
+    is_active: bool = True
+    meta: Optional[dict] = None
+
+
+class AccountOut(BaseModel):
+    id: int
+    name: str
+    code: Optional[str] = None
+    account_type: str
+    description: Optional[str] = None
+    parent_id: Optional[int] = None
+    is_active: bool
+    balance: Decimal
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
 
 
 class TransactionIn(BaseModel):

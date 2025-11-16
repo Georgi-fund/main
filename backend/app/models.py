@@ -8,9 +8,15 @@ class Account(Base):
     __tablename__ = "accounts"
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, unique=True, index=True)
-    code = Column(String, nullable=True)
+    code = Column(String, nullable=True, index=True)
+    account_type = Column(String, nullable=False)  # Asset, Liability, Equity, Revenue, Expense
+    description = Column(String, nullable=True)
     parent_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
+    is_active = Column(Boolean, default=True)
+    balance = Column(Numeric(15, 2), default=0, nullable=False)  # Current balance
     meta = Column(JSON, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class Transaction(Base):

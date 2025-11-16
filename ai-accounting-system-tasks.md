@@ -38,7 +38,7 @@
 ### 1.3 Database & Data Models
 - [x] **Task 1.3.1:** Design database schema
 - [x] **Task 1.3.2:** Create SQLAlchemy models
-- [ ] **Task 1.3.3:** Implement database migrations
+- [x] **Task 1.3.3:** Implement database migrations (Alembic configured, initial migration created)
 - [ ] **Task 1.3.4:** Add sample data for testing
 - [ ] **Task 1.3.5:** Set up database backup strategy
 - [x] **Task 1.3.6:** Add `transactions` raw payload column and provenance metadata

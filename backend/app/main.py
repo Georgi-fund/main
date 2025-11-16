@@ -141,3 +141,88 @@ def search_transactions_semantic(query: dict, db: Session = Depends(get_db)):
                 })
 
     return {"query": query_text, "results": response}
+
+
+# Account Management Endpoints
+@app.post("/accounts", response_model=schemas.AccountOut)
+def create_account(account: schemas.AccountIn, db: Session = Depends(get_db)):
+    """Create a new account"""
+    # Validate account type
+    valid_types = ["Asset", "Liability", "Equity", "Revenue", "Expense"]
+    if account.account_type not in valid_types:
+        raise HTTPException(status_code=400, detail=f"Invalid account type. Must be one of: {', '.join(valid_types)}")
+    
+    # Check if account name already exists
+    existing = db.query(models.Account).filter(models.Account.name == account.name).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Account name already exists")
+    
+    # If parent_id provided, verify parent exists
+    if account.parent_id:
+        parent = crud.get_account(db, account.parent_id)
+        if not parent:
+            raise HTTPException(status_code=404, detail="Parent account not found")
+    
+    return crud.create_account(db, account)
+
+
+@app.get("/accounts", response_model=list[schemas.AccountOut])
+def list_accounts(skip: int = 0, limit: int = 100, account_type: str = None, db: Session = Depends(get_db)):
+    """List all accounts, optionally filtered by type"""
+    if account_type:
+        return crud.get_accounts_by_type(db, account_type)
+    return crud.get_accounts(db, skip, limit)
+
+
+@app.get("/accounts/{account_id}", response_model=schemas.AccountOut)
+def get_account(account_id: int, db: Session = Depends(get_db)):
+    """Get account by ID"""
+    account = crud.get_account(db, account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    return account
+
+
+@app.put("/accounts/{account_id}", response_model=schemas.AccountOut)
+def update_account(account_id: int, account_update: schemas.AccountIn, db: Session = Depends(get_db)):
+    """Update account"""
+    account = crud.get_account(db, account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    
+    # Validate account type if provided
+    valid_types = ["Asset", "Liability", "Equity", "Revenue", "Expense"]
+    if account_update.account_type not in valid_types:
+        raise HTTPException(status_code=400, detail=f"Invalid account type. Must be one of: {', '.join(valid_types)}")
+    
+    return crud.update_account(db, account_id, account_update)
+
+
+@app.delete("/accounts/{account_id}")
+def delete_account(account_id: int, db: Session = Depends(get_db)):
+    """Delete account"""
+    account = crud.get_account(db, account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    
+    # Check if account has sub-accounts
+    children = crud.get_account_hierarchy(db, account_id)
+    if children:
+        raise HTTPException(status_code=400, detail="Cannot delete account with sub-accounts")
+    
+    crud.delete_account(db, account_id)
+    return {"detail": "Account deleted successfully"}
+
+
+@app.get("/accounts/{account_id}/hierarchy")
+def get_account_hierarchy(account_id: int, db: Session = Depends(get_db)):
+    """Get account with its sub-accounts (tree structure)"""
+    account = crud.get_account(db, account_id)
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    
+    children = crud.get_account_hierarchy(db, account_id)
+    return {
+        "account": account,
+        "children": children,
+    }
