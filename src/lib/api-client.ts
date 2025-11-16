@@ -3,20 +3,18 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 // API Response Types
 export interface TransactionIn {
   provider: string;
-  provider_tx_id: string;
-  amount: number;
-  currency: string;
-  timestamp: string;
+  provider_txn_id: string;
+  amount?: number;
+  currency?: string;
+  txn_date?: string; // ISO 8601 datetime string
   description?: string;
-  account?: string;
-  category?: string;
   raw_payload?: Record<string, any>;
+  provenance?: Record<string, any>;
 }
 
 export interface Transaction extends TransactionIn {
   id: number;
-  created_at: string;
-  updated_at: string;
+  idempotency_key?: string;
 }
 
 export interface VectorSearchResult {
@@ -41,7 +39,23 @@ export interface HealthResponse {
 }
 
 // API Client Configuration
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8003';
+// In GitHub Codespaces, use relative paths that Vite will proxy to backend
+// Locally, use explicit localhost URLs
+function getApiBaseUrl(): string {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL;
+  }
+
+  // GitHub Codespaces: use relative paths with /api prefix (proxied by Vite)
+  if (window.location.hostname.includes('github.dev')) {
+    return '/api';
+  }
+
+  // Local development: use localhost
+  return 'http://localhost:8003';
+}
+
+const API_BASE_URL = getApiBaseUrl();
 
 class APIClient {
   private axiosInstance: AxiosInstance;

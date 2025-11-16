@@ -57,21 +57,10 @@
       port: 3000,
       open: true,
       proxy: {
-        '/health': {
+        '/api': {
           target: 'http://localhost:8003',
           changeOrigin: true,
-        },
-        '/ingest': {
-          target: 'http://localhost:8003',
-          changeOrigin: true,
-        },
-        '/transactions': {
-          target: 'http://localhost:8003',
-          changeOrigin: true,
-        },
-        '/search': {
-          target: 'http://localhost:8003',
-          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
         },
       },
     },

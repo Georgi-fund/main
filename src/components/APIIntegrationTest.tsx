@@ -61,10 +61,10 @@ export function APIIntegrationTest() {
     try {
       const testTransaction: TransactionIn = {
         provider: 'test_bank',
-        provider_tx_id: `test_tx_${Date.now()}`,
+        provider_txn_id: `test_tx_${Date.now()}`,
         amount: 123.45,
         currency: 'USD',
-        timestamp: new Date().toISOString(),
+        txn_date: new Date().toISOString(),
         description: 'Integration test transaction',
       };
 
@@ -97,7 +97,7 @@ export function APIIntegrationTest() {
       const duration = Math.round(performance.now() - t3Start);
       updateResult('Get Transaction', {
         status: 'success',
-        message: `Retrieved transaction: ${transaction.provider_tx_id}`,
+        message: `Retrieved transaction: ${transaction.provider_txn_id || `ID ${transaction.id}`}`,
         duration,
       });
     } catch (error) {

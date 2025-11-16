@@ -14,15 +14,21 @@ vector_client = get_vector_client()
 
 app = FastAPI(title="AI Accounting Backend")
 
-# Configure CORS for frontend integration. Set `ALLOWED_ORIGINS` as a comma-separated
-# environment variable (e.g. "http://localhost:3000,http://localhost:5173").
-allowed = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000")
-ALLOWED_ORIGINS = [o.strip() for o in allowed.split(",") if o.strip()]
+# Configure CORS for frontend integration
+# In development, allow all origins. In production, restrict via ALLOWED_ORIGINS env var.
+if os.environ.get("ENVIRONMENT") == "production":
+    allowed = os.environ.get("ALLOWED_ORIGINS", "https://yourdomain.com")
+    ALLOWED_ORIGINS = [o.strip() for o in allowed.split(",") if o.strip()]
+    allow_credentials = True
+else:
+    # Development: allow all origins (localhost, Codespaces, etc.)
+    ALLOWED_ORIGINS = ["*"]
+    allow_credentials = False
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=True,
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
