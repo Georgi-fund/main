@@ -1,5 +1,12 @@
 # AI Accounting System - Task Documentation
 
+## Quick Links
+
+- `prd-ai-accounting-system.md` — Product Requirements Document (PRD)
+- `ai-accounting-system-tasks.md` — Project task tracker and sprint plans
+- `README.md` — This consolidated project overview and backend run instructions
+
+
 ## Overview
 This directory contains comprehensive documentation for the AI Accounting System project, including the Product Requirements Document (PRD), development tasks, and sprint planning materials.
 

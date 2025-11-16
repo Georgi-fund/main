@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+node_modules/
+build/
+dist/
+.env
+*.env
+/.vscode/
+package-lock.json
+/.DS_Store
