@@ -5,6 +5,7 @@
 - `prd-ai-accounting-system.md` — Product Requirements Document (PRD)
 - `ai-accounting-system-tasks.md` — Project task tracker and sprint plans
 - `README.md` — This consolidated project overview and backend run instructions
+- `docs/general-ledger-runbook.md` — General Ledger workflow guide & go-live runbook
 
 
 ## Overview

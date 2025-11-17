@@ -5,6 +5,7 @@ import os
 import io
 import csv
 import json
+from datetime import datetime
 from sqlalchemy.orm import Session
 from . import models, schemas, crud
 from .database import engine, get_db
@@ -95,6 +96,12 @@ def ingest_transaction(txn: schemas.TransactionIn, db: Session = Depends(get_db)
 
     return created
 
+
+
+@app.get("/transactions", response_model=list[schemas.TransactionOut])
+def list_transactions(limit: int = 100, skip: int = 0, db: Session = Depends(get_db)):
+    query = db.query(models.Transaction).order_by(models.Transaction.txn_date.desc(), models.Transaction.id.desc())
+    return query.offset(skip).limit(limit).all()
 
 
 @app.get("/transactions/{transaction_id}")
@@ -299,6 +306,123 @@ def export_accounts_json(account_type: str = None, db: Session = Depends(get_db)
         media_type="application/json",
         headers={"Content-Disposition": "attachment; filename=accounts_export.json"}
     )
+
+
+@app.get("/general-ledger", response_model=schemas.GeneralLedgerResponse)
+def get_general_ledger(
+    account_id: int | None = None,
+    account_code: str | None = None,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+    fund: str | None = None,
+    company: str | None = None,
+    status: str | None = None,
+    posting_state: str | None = None,
+    posted_only: bool | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 100,
+    db: Session = Depends(get_db),
+):
+    """Return ledger lines for a specific fund or entity (company).
+
+    Either `fund` or `company` must be provided to keep ledgers scoped to a
+    single entity context.
+    """
+    try:
+        return crud.get_general_ledger(
+            db,
+            account_id=account_id,
+            account_code=account_code,
+            start_date=start_date,
+            end_date=end_date,
+            fund=fund,
+            company=company,
+            status=status,
+            posting_state=posting_state,
+            posted_only=posted_only,
+            search=search,
+            page=page,
+            page_size=page_size,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/general-ledger/entities", response_model=schemas.LedgerEntityOptions)
+def get_ledger_entities(db: Session = Depends(get_db)):
+    return crud.get_ledger_entity_options(db)
+
+
+# ============ Journal Entry Endpoints ============
+
+
+@app.get("/journal-entries", response_model=list[schemas.JournalEntryOut])
+def list_journal_entries(
+    skip: int = 0,
+    limit: int = 100,
+    status: str | None = None,
+    fund: str | None = None,
+    company: str | None = None,
+    db: Session = Depends(get_db),
+):
+    try:
+        return crud.get_journal_entries(
+            db,
+            skip=skip,
+            limit=limit,
+            status=status,
+            fund=fund,
+            company=company,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/journal-entries/{entry_id}", response_model=schemas.JournalEntryOut)
+def get_journal_entry(entry_id: int, db: Session = Depends(get_db)):
+    entry = crud.get_journal_entry(db, entry_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Journal entry not found")
+    return entry
+
+
+@app.post("/journal-entries", response_model=schemas.JournalEntryOut)
+def create_journal_entry(entry: schemas.JournalEntryCreate, db: Session = Depends(get_db)):
+    try:
+        return crud.create_journal_entry(db, entry)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.put("/journal-entries/{entry_id}", response_model=schemas.JournalEntryOut)
+def update_journal_entry(entry_id: int, entry_update: schemas.JournalEntryUpdate, db: Session = Depends(get_db)):
+    try:
+        updated = crud.update_journal_entry(db, entry_id, entry_update)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not updated:
+        raise HTTPException(status_code=404, detail="Journal entry not found")
+    return updated
+
+
+@app.delete("/journal-entries/{entry_id}")
+def delete_journal_entry(entry_id: int, db: Session = Depends(get_db)):
+    try:
+        deleted = crud.delete_journal_entry(db, entry_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Journal entry not found")
+    return {"detail": "Journal entry deleted"}
+
+
+@app.post("/journal-entries/{entry_id}/post", response_model=schemas.JournalEntryOut)
+def post_journal_entry(entry_id: int, db: Session = Depends(get_db)):
+    entry = crud.post_journal_entry(db, entry_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Journal entry not found")
+    return entry
 
 
 @app.post("/accounts/import/csv")

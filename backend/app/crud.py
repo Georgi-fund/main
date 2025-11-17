@@ -1,6 +1,11 @@
 import hashlib
+import math
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal
 from sqlalchemy.orm import Session
 from . import models
+from .schemas import JournalEntryLine
 
 
 def make_idempotency_key(provider: str, provider_txn_id: str, amount: float, date: str) -> str:
@@ -235,3 +240,431 @@ def apply_template(db: Session, template_id: int) -> tuple[int, list]:
         raise Exception(f"Error applying template: {str(e)}")
     
     return created_count, created_accounts, errors
+
+
+# ================== Journal Entry Helpers ==================
+
+def _validate_journal_entry_lines(db: Session, lines: list[JournalEntryLine]) -> list[dict]:
+    if not lines or len(lines) < 2:
+        raise ValueError("Journal entry must have at least two lines")
+
+    total_debits = Decimal("0")
+    total_credits = Decimal("0")
+    serialized_lines: list[dict] = []
+
+    for idx, line in enumerate(lines, start=1):
+        account = get_account(db, line.account_id)
+        if not account:
+            raise ValueError(f"Line {idx}: Account {line.account_id} not found")
+
+        debit = Decimal(str(line.debit)) if line.debit is not None else Decimal("0")
+        credit = Decimal(str(line.credit)) if line.credit is not None else Decimal("0")
+
+        if debit and credit:
+            raise ValueError(f"Line {idx}: Debit and credit cannot both be set")
+        if debit == 0 and credit == 0:
+            raise ValueError(f"Line {idx}: Either debit or credit must be provided")
+        if debit < 0 or credit < 0:
+            raise ValueError(f"Line {idx}: Amounts must be positive")
+
+        total_debits += debit
+        total_credits += credit
+
+        line_payload = {
+            "line_number": idx,
+            "account_id": line.account_id,
+            "debit": float(debit) if debit else None,
+            "credit": float(credit) if credit else None,
+            "memo": line.memo,
+        }
+
+        if line.source_transaction_ids:
+            cleaned_ids: list[int] = []
+            for tx_id in line.source_transaction_ids:
+                try:
+                    cleaned_ids.append(int(tx_id))
+                except (TypeError, ValueError):
+                    continue
+            if cleaned_ids:
+                line_payload["source_transaction_ids"] = cleaned_ids
+
+        if line.source_reference:
+            line_payload["source_reference"] = line.source_reference
+
+        serialized_lines.append(line_payload)
+
+    if total_debits != total_credits:
+        raise ValueError("Journal entry is not balanced")
+
+    return serialized_lines
+
+
+def _require_entity_context(fund: str | None, company: str | None):
+    fund_val = (fund or "").strip()
+    company_val = (company or "").strip()
+    if not fund_val and not company_val:
+        raise ValueError("Journal entries must be tied to a fund or company")
+
+
+def get_journal_entries(
+    db: Session,
+    skip: int = 0,
+    limit: int = 100,
+    status: str | None = None,
+    fund: str | None = None,
+    company: str | None = None,
+):
+    if not fund and not company:
+        raise ValueError("Fund or company filter is required")
+
+    query = db.query(models.JournalEntry)
+    if status:
+        query = query.filter(models.JournalEntry.status == status)
+    if fund:
+        query = query.filter(models.JournalEntry.fund == fund)
+    if company:
+        query = query.filter(models.JournalEntry.company == company)
+    return query.order_by(models.JournalEntry.created_at.desc()).offset(skip).limit(limit).all()
+
+
+def get_journal_entry(db: Session, entry_id: int):
+    return db.query(models.JournalEntry).filter(models.JournalEntry.id == entry_id).first()
+
+
+def create_journal_entry(db: Session, entry_in):
+    lines = _validate_journal_entry_lines(db, entry_in.lines)
+    status = entry_in.status or "draft"
+    _require_entity_context(entry_in.fund, entry_in.company)
+    db_entry = models.JournalEntry(
+        description=entry_in.description,
+        entry_date=entry_in.entry_date,
+        fund=entry_in.fund,
+        company=entry_in.company,
+        reference=entry_in.reference,
+        lines=lines,
+        status=status,
+        posted=status == "posted",
+        posted_at=datetime.utcnow() if status == "posted" else None,
+    )
+    # SQLite did not apply the server_default for updated_at; set it explicitly to avoid nulls
+    db_entry.updated_at = datetime.utcnow()
+    db.add(db_entry)
+    db.commit()
+    db.refresh(db_entry)
+    return db_entry
+
+
+def update_journal_entry(db: Session, entry_id: int, entry_in):
+    db_entry = get_journal_entry(db, entry_id)
+    if not db_entry:
+        return None
+    if db_entry.posted:
+        raise ValueError("Cannot modify a posted journal entry")
+
+    if entry_in.description is not None:
+        db_entry.description = entry_in.description
+    if entry_in.entry_date is not None:
+        db_entry.entry_date = entry_in.entry_date
+    if entry_in.fund is not None:
+        db_entry.fund = entry_in.fund
+    if entry_in.company is not None:
+        db_entry.company = entry_in.company
+    if entry_in.reference is not None:
+        db_entry.reference = entry_in.reference
+    if entry_in.lines is not None:
+        db_entry.lines = _validate_journal_entry_lines(db, entry_in.lines)
+    if entry_in.status:
+        db_entry.status = entry_in.status
+    _require_entity_context(db_entry.fund, db_entry.company)
+    db_entry.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(db_entry)
+    return db_entry
+
+
+def delete_journal_entry(db: Session, entry_id: int):
+    db_entry = get_journal_entry(db, entry_id)
+    if not db_entry:
+        return None
+    if db_entry.posted:
+        raise ValueError("Cannot delete a posted journal entry")
+    db.delete(db_entry)
+    db.commit()
+    return db_entry
+
+
+def get_general_ledger(
+    db: Session,
+    account_id: int | None = None,
+    account_code: str | None = None,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+    fund: str | None = None,
+    company: str | None = None,
+    status: str | None = None,
+    posting_state: str | None = None,
+    posted_only: bool | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = 100,
+):
+    if page < 1:
+        raise ValueError("page must be greater than or equal to 1")
+    if page_size < 1 or page_size > 1000:
+        raise ValueError("page_size must be between 1 and 1000")
+    if not fund and not company:
+        raise ValueError("Fund or company filter is required for ledger queries")
+
+    account_filter_ids: set[int] | None = None
+    if account_id:
+        account = get_account(db, account_id)
+        if not account:
+            raise ValueError("Account not found")
+        account_code = account.code
+        account_filter_ids = {account.id}
+    elif account_code:
+        account = get_account_by_code(db, account_code)
+        if not account:
+            raise ValueError("Account not found for provided code")
+        account_id = account.id
+        account_code = account.code
+        account_filter_ids = {account.id}
+
+    normalized_posting_state: str | None = None
+    if posting_state:
+        normalized_posting_state = posting_state.strip().lower()
+        if normalized_posting_state not in {"posted", "unposted"}:
+            raise ValueError("posting_state must be 'posted' or 'unposted'")
+
+    query = db.query(models.JournalEntry)
+    if normalized_posting_state == "posted":
+        query = query.filter(models.JournalEntry.posted == True)
+    elif normalized_posting_state == "unposted":
+        query = query.filter(models.JournalEntry.posted == False)
+    elif posted_only:
+        query = query.filter(models.JournalEntry.posted == True)
+    if status:
+        query = query.filter(models.JournalEntry.status == status)
+    if start_date:
+        query = query.filter(models.JournalEntry.entry_date >= start_date)
+    if end_date:
+        query = query.filter(models.JournalEntry.entry_date <= end_date)
+    if fund:
+        query = query.filter(models.JournalEntry.fund == fund)
+    if company:
+        query = query.filter(models.JournalEntry.company == company)
+
+    journal_entries = query.order_by(models.JournalEntry.entry_date.asc(), models.JournalEntry.id.asc()).all()
+
+    accounts_by_id = {acc.id: acc for acc in db.query(models.Account).all()}
+    running_balances: dict[int, Decimal] = defaultdict(lambda: Decimal("0"))
+    total_debits = Decimal("0")
+    total_credits = Decimal("0")
+    prepared_lines: list[dict] = []
+    related_txn_ids: set[int] = set()
+    term = search.lower() if search else None
+
+    def _to_decimal(value) -> Decimal:
+        if value is None or value == "":
+            return Decimal("0")
+        return Decimal(str(value))
+
+    def _extract_transaction_ids(raw_line: dict) -> list[int]:
+        raw_ids = raw_line.get("source_transaction_ids")
+        if raw_ids is None:
+            candidate = raw_line.get("transaction_ids")
+            raw_ids = candidate if candidate is not None else []
+        if isinstance(raw_ids, int):
+            raw_ids = [raw_ids]
+        cleaned: list[int] = []
+        for raw_id in raw_ids:
+            try:
+                cleaned.append(int(raw_id))
+            except (TypeError, ValueError):
+                continue
+        return cleaned
+
+    for entry in journal_entries:
+        entry_lines = entry.lines or []
+        for idx, line in enumerate(entry_lines, start=1):
+            line_account_id = line.get("account_id")
+            if line_account_id is None:
+                continue
+            try:
+                line_account_id = int(line_account_id)
+            except (TypeError, ValueError):
+                continue
+
+            if account_filter_ids and line_account_id not in account_filter_ids:
+                continue
+
+            account = accounts_by_id.get(line_account_id)
+
+            if term:
+                haystack_parts = [
+                    entry.description or "",
+                    entry.reference or "",
+                    entry.fund or "",
+                    entry.company or "",
+                    line.get("memo") or "",
+                    account.code if account and account.code else "",
+                    account.name if account and account.name else "",
+                ]
+                haystack = " ".join(haystack_parts).lower()
+                if term not in haystack:
+                    continue
+
+            debit = _to_decimal(line.get("debit"))
+            credit = _to_decimal(line.get("credit"))
+
+            running_balances[line_account_id] = running_balances[line_account_id] + debit - credit
+            total_debits += debit
+            total_credits += credit
+
+            linked_tx_ids = _extract_transaction_ids(line)
+            related_txn_ids.update(linked_tx_ids)
+
+            je_summary = {
+                "id": entry.id,
+                "entry_date": entry.entry_date,
+                "status": entry.status,
+                "posted": entry.posted,
+                "posted_at": entry.posted_at,
+                "reference": entry.reference,
+                "fund": entry.fund,
+                "company": entry.company,
+            }
+
+            prepared_lines.append(
+                {
+                    "line_id": f"{entry.id}-{idx}",
+                    "line_number": idx,
+                    "date": entry.entry_date,
+                    "journal_entry_id": entry.id,
+                    "account_id": line_account_id,
+                    "account_code": account.code if account else None,
+                    "account_name": account.name if account else None,
+                    "description": entry.description,
+                    "memo": line.get("memo"),
+                    "fund": entry.fund,
+                    "company": entry.company,
+                    "reference": entry.reference,
+                    "status": entry.status,
+                    "posted": entry.posted,
+                    "debit": float(debit),
+                    "credit": float(credit),
+                    "balance": float(running_balances[line_account_id]),
+                    "journal_entry_summary": je_summary,
+                    "related_transaction_ids": linked_tx_ids,
+                }
+            )
+
+    transactions_by_id: dict[int, models.Transaction] = {}
+    if related_txn_ids:
+        transactions = (
+            db.query(models.Transaction)
+            .filter(models.Transaction.id.in_(related_txn_ids))
+            .all()
+        )
+        transactions_by_id = {txn.id: txn for txn in transactions}
+
+    for line in prepared_lines:
+        je_summary = line.pop("journal_entry_summary")
+        line_tx_ids = line.pop("related_transaction_ids", [])
+        drill_transactions: list[dict] = []
+        for tx_id in line_tx_ids:
+            txn = transactions_by_id.get(tx_id)
+            if not txn:
+                continue
+            drill_transactions.append(
+                {
+                    "id": txn.id,
+                    "provider": txn.provider,
+                    "provider_txn_id": txn.provider_txn_id,
+                    "amount": float(txn.amount) if txn.amount is not None else None,
+                    "currency": txn.currency,
+                    "txn_date": txn.txn_date,
+                    "description": txn.description,
+                }
+            )
+
+        line["drilldown"] = {
+            "journal_entry": je_summary,
+            "transactions": drill_transactions,
+        }
+
+    total_items = len(prepared_lines)
+    total_pages = math.ceil(total_items / page_size) if total_items else 0
+    start_index = (page - 1) * page_size
+    end_index = start_index + page_size
+    paginated_lines = prepared_lines[start_index:end_index]
+
+    return {
+        "entries": paginated_lines,
+        "total_debits": float(total_debits),
+        "total_credits": float(total_credits),
+        "pagination": {
+            "page": page,
+            "page_size": page_size,
+            "total_items": total_items,
+            "total_pages": total_pages,
+        },
+        "filters": {
+            "account_id": account_id,
+            "account_code": account_code,
+            "start_date": start_date,
+            "end_date": end_date,
+            "fund": fund,
+            "company": company,
+            "status": status,
+            "posted_only": posted_only,
+            "search": search,
+            "posting_state": normalized_posting_state,
+        },
+    }
+
+
+def post_journal_entry(db: Session, entry_id: int):
+    db_entry = get_journal_entry(db, entry_id)
+    if not db_entry:
+        return None
+    if db_entry.posted:
+        return db_entry
+
+    # Ensure current lines are balanced before posting
+    from .schemas import JournalEntryLine
+
+    lines = [JournalEntryLine(**line) for line in db_entry.lines]
+    _validate_journal_entry_lines(db, lines)
+
+    db_entry.posted = True
+    db_entry.status = "posted"
+    db_entry.posted_at = datetime.utcnow()
+    db_entry.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(db_entry)
+    return db_entry
+
+
+def get_ledger_entity_options(db: Session):
+    funds = (
+        db.query(models.JournalEntry.fund)
+        .filter(models.JournalEntry.fund.isnot(None))
+        .distinct()
+        .order_by(models.JournalEntry.fund.asc())
+        .all()
+    )
+    companies = (
+        db.query(models.JournalEntry.company)
+        .filter(models.JournalEntry.company.isnot(None))
+        .distinct()
+        .order_by(models.JournalEntry.company.asc())
+        .all()
+    )
+
+    normalize = lambda rows: [row[0] for row in rows if row[0]]
+
+    return {
+        "funds": normalize(funds),
+        "companies": normalize(companies),
+    }

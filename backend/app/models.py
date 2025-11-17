@@ -49,7 +49,11 @@ class VectorReference(Base):
 class JournalEntry(Base):
     __tablename__ = "journal_entries"
     id = Column(Integer, primary_key=True, index=True)
+    entry_date = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     description = Column(String, nullable=True)
+    fund = Column(String, nullable=True)
+    company = Column(String, nullable=True)
+    reference = Column(String, nullable=True)
     lines = Column(JSON, nullable=True)  # debit/credit lines
     status = Column(String, default="draft", nullable=False)  # draft, pending_approval, approved, posted, rejected
     posted = Column(Boolean, default=False)

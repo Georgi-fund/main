@@ -147,30 +147,40 @@ def seed_vector_references(db: Session):
     return vector_refs
 
 
-def seed_journal_entries(db: Session):
+def seed_journal_entries(db: Session, transactions: list[models.Transaction]):
     """Create sample journal entries"""
+    tx_ids = [txn.id for txn in transactions]
     entries = [
         {
             "description": "Capital contribution from LP",
+            "entry_date": datetime.now() - timedelta(days=30),
+            "fund": "Venture Fund III",
+            "company": None,
             "lines": [
-                {"account_id": 1, "debit": 1000000, "credit": None},
-                {"account_id": 6, "debit": None, "credit": 1000000},
+                {"account_id": 1, "debit": 1000000, "credit": None, "source_transaction_ids": tx_ids[:1]},
+                {"account_id": 6, "debit": None, "credit": 1000000, "source_transaction_ids": tx_ids[:1]},
             ],
             "posted": True,
         },
         {
             "description": "Investment in TechFlow AI",
+            "entry_date": datetime.now() - timedelta(days=20),
+            "fund": "Venture Fund III",
+            "company": "TechFlow AI",
             "lines": [
-                {"account_id": 2, "debit": 500000, "credit": None},
-                {"account_id": 1, "debit": None, "credit": 500000},
+                {"account_id": 2, "debit": 500000, "credit": None, "source_transaction_ids": tx_ids[1:2]},
+                {"account_id": 1, "debit": None, "credit": 500000, "source_transaction_ids": tx_ids[1:2]},
             ],
             "posted": True,
         },
         {
             "description": "Management fees expense accrual",
+            "entry_date": datetime.now() - timedelta(days=10),
+            "fund": "Venture Fund III",
+            "company": None,
             "lines": [
-                {"account_id": 11, "debit": 25000, "credit": None},
-                {"account_id": 4, "debit": None, "credit": 25000},
+                {"account_id": 11, "debit": 25000, "credit": None, "source_transaction_ids": tx_ids[2:3]},
+                {"account_id": 4, "debit": None, "credit": 25000, "source_transaction_ids": tx_ids[2:3]},
             ],
             "posted": True,
         },
@@ -180,9 +190,13 @@ def seed_journal_entries(db: Session):
     for entry_data in entries:
         db_entry = models.JournalEntry(
             description=entry_data["description"],
+            entry_date=entry_data["entry_date"],
+            fund=entry_data.get("fund"),
+            company=entry_data.get("company"),
             lines=entry_data["lines"],
             posted=entry_data["posted"],
             posted_at=datetime.now() if entry_data["posted"] else None,
+            status="posted" if entry_data["posted"] else "draft",
         )
         db.add(db_entry)
         created_entries.append(db_entry)
@@ -340,9 +354,9 @@ def main():
             return
         
         seed_accounts(db)
-        seed_transactions(db)
+        transactions = seed_transactions(db)
         seed_vector_references(db)
-        seed_journal_entries(db)
+        seed_journal_entries(db, transactions)
         seed_templates(db)
         
         print("\n✅ Database seeding complete!\n")

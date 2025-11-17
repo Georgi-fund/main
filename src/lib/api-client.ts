@@ -98,6 +98,138 @@ export interface HealthResponse {
   status: string;
 }
 
+export interface JournalEntryLineInput {
+  line_number?: number;
+  account_id: number;
+  debit?: number;
+  credit?: number;
+  memo?: string;
+  source_transaction_ids?: number[];
+  source_reference?: string;
+}
+
+export interface JournalEntryLine extends JournalEntryLineInput {
+  line_number: number;
+}
+
+export interface JournalEntryCreate {
+  description?: string;
+  entry_date: string;
+  fund?: string;
+  company?: string;
+  reference?: string;
+  status?: string;
+  lines: JournalEntryLineInput[];
+}
+
+export interface JournalEntry extends JournalEntryCreate {
+  id: number;
+  status: string;
+  posted: boolean;
+  posted_at?: string;
+  approved_by?: string;
+  approved_at?: string;
+  rejection_reason?: string;
+  created_at: string;
+  updated_at: string;
+  lines: JournalEntryLine[];
+}
+
+export interface LedgerPagination {
+  page: number;
+  page_size: number;
+  total_items: number;
+  total_pages: number;
+}
+
+export interface LedgerFilters {
+  account_id?: number | null;
+  account_code?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  fund?: string | null;
+  company?: string | null;
+  status?: string | null;
+  posted_only?: boolean | null;
+  search?: string | null;
+  posting_state?: 'posted' | 'unposted' | null;
+}
+
+export interface LedgerDrillTransaction {
+  id: number;
+  provider?: string | null;
+  provider_txn_id?: string | null;
+  amount?: number | null;
+  currency?: string | null;
+  txn_date?: string | null;
+  description?: string | null;
+}
+
+export interface LedgerDrillJournalEntry {
+  id: number;
+  entry_date: string;
+  status: string;
+  posted: boolean;
+  posted_at?: string | null;
+  reference?: string | null;
+  fund?: string | null;
+  company?: string | null;
+}
+
+export interface LedgerDrilldownMetadata {
+  journal_entry: LedgerDrillJournalEntry;
+  transactions: LedgerDrillTransaction[];
+}
+
+export interface GeneralLedgerEntryResponse {
+  line_id: string;
+  line_number: number;
+  date: string;
+  journal_entry_id: number;
+  account_id: number;
+  account_code?: string | null;
+  account_name?: string | null;
+  description?: string | null;
+  memo?: string | null;
+  fund?: string | null;
+  company?: string | null;
+  reference?: string | null;
+  status: string;
+  posted: boolean;
+  debit: number;
+  credit: number;
+  balance: number;
+  drilldown: LedgerDrilldownMetadata;
+}
+
+export interface GeneralLedgerResponse {
+  entries: GeneralLedgerEntryResponse[];
+  total_debits: number;
+  total_credits: number;
+  pagination: LedgerPagination;
+  filters: LedgerFilters;
+}
+
+export interface GeneralLedgerParams {
+  account_id?: number;
+  account_code?: string;
+  start_date?: string;
+  end_date?: string;
+  fund?: string;
+  company?: string;
+  status?: string;
+  posted_only?: boolean;
+  posting_state?: 'posted' | 'unposted';
+  search?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface LedgerEntityOptions {
+  funds: string[];
+  companies: string[];
+}
+
 // API Client Configuration
 // In GitHub Codespaces, use relative paths that Vite will proxy to backend
 // Locally, use explicit localhost URLs
@@ -372,6 +504,52 @@ class APIClient {
     const response = await this.axiosInstance.post<ApplyTemplateResult>(
       `/templates/${templateId}/apply`
     );
+    return response.data;
+  }
+
+  // ===== JOURNAL ENTRIES =====
+
+  async listJournalEntries(params?: { skip?: number; limit?: number; status?: string }): Promise<JournalEntry[]> {
+    const response = await this.axiosInstance.get<JournalEntry[]>(`/journal-entries`, {
+      params,
+    });
+    return response.data;
+  }
+
+  async getJournalEntry(id: number): Promise<JournalEntry> {
+    const response = await this.axiosInstance.get<JournalEntry>(`/journal-entries/${id}`);
+    return response.data;
+  }
+
+  async createJournalEntry(payload: JournalEntryCreate): Promise<JournalEntry> {
+    const response = await this.axiosInstance.post<JournalEntry>('/journal-entries', payload);
+    return response.data;
+  }
+
+  async updateJournalEntry(id: number, payload: Partial<JournalEntryCreate>): Promise<JournalEntry> {
+    const response = await this.axiosInstance.put<JournalEntry>(`/journal-entries/${id}`, payload);
+    return response.data;
+  }
+
+  async deleteJournalEntry(id: number): Promise<{ detail: string }> {
+    const response = await this.axiosInstance.delete<{ detail: string }>(`/journal-entries/${id}`);
+    return response.data;
+  }
+
+  async postJournalEntry(id: number): Promise<JournalEntry> {
+    const response = await this.axiosInstance.post<JournalEntry>(`/journal-entries/${id}/post`);
+    return response.data;
+  }
+
+  async getLedgerEntityOptions(): Promise<LedgerEntityOptions> {
+    const response = await this.axiosInstance.get<LedgerEntityOptions>('/general-ledger/entities');
+    return response.data;
+  }
+
+  async getGeneralLedger(params: GeneralLedgerParams): Promise<GeneralLedgerResponse> {
+    const response = await this.axiosInstance.get<GeneralLedgerResponse>('/general-ledger', {
+      params,
+    });
     return response.data;
   }
 }

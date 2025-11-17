@@ -58,35 +58,44 @@
 - [x] **Task 2.1.6:** Implement account import/export functionality (CSV/JSON, validation, error handling, UI)
 - [x] **Task 2.1.7:** Add account templates for common setups
 
-### 2.2 Journal Entries System
-- [ ] **Task 2.2.1:** Create journal entry CRUD operations
-- [ ] **Task 2.2.2:** Implement multi-line entry support
-- [ ] **Task 2.2.3:** Add automatic balancing validation
-- [ ] **Task 2.2.4:** Create frontend journal entry form
-- [ ] **Task 2.2.5:** Implement entry posting functionality
-- [ ] **Task 2.2.6:** Add entry templates and recurring entries
-- [ ] **Task 2.2.7:** Implement entry approval workflow
+### 2.2 General Ledger Go-Live
+- [x] **Task 2.2.1:** Build ledger aggregation endpoint (account/date range filters, pagination, running balances)
+- [x] **Task 2.2.2:** Add posting & fund filters plus drill-through metadata (linking transactions and journal entries)
+- [ ] **Task 2.2.3:** Wire `GeneralLedger` frontend view to new API with virtualization and loading states
+ - [x] **Task 2.2.3:** Wire `GeneralLedger` frontend view to new API with virtualization and loading states
+ - [x] **Task 2.2.4:** Implement ledger export/download (CSV/PDF) and print-friendly formatting
+ - [x] **Task 2.2.5:** Create automated ledger integrity checks (trial balance tie-out, regression tests, seed data validation)
+ - [x] **Task 2.2.6:** Document GL workflows and provide runbook for go-live verification
 
-### 2.3 Transaction Processing
-- [ ] **Task 2.3.1:** Create transaction recording system
-- [ ] **Task 2.3.2:** Implement transaction categorization
-- [ ] **Task 2.3.3:** Add transaction search and filtering
-- [ ] **Task 2.3.4:** Create transaction history view
-- [ ] **Task 2.3.5:** Implement bulk transaction import
-- [ ] **Task 2.3.6:** Add transaction export functionality
-- [ ] **Task 2.3.7:** Implement transaction reconciliation
-- [ ] **Task 2.3.8:** Implement bank feed ingestion: webhooks, REST fallback, SFTP/OFX/CSV uploads
-- [ ] **Task 2.3.9:** Implement normalization and deduplication pipeline for raw bank feeds
-- [ ] **Task 2.3.10:** Enqueue and process vectorization jobs for transactions (real-time + batch)
+### 2.3 Journal Entries System
+- [x] **Task 2.3.1:** Create journal entry CRUD operations
+- [x] **Task 2.3.2:** Implement multi-line entry support
+- [ ] **Task 2.3.3:** Add automatic balancing validation
+- [ ] **Task 2.3.4:** Create frontend journal entry form
+- [ ] **Task 2.3.5:** Implement entry posting functionality
+- [ ] **Task 2.3.6:** Add entry templates and recurring entries
+- [ ] **Task 2.3.7:** Implement entry approval workflow
 
-### 2.4 Fund Management
-- [ ] **Task 2.4.1:** Create fund CRUD operations
-- [ ] **Task 2.4.2:** Implement fund-specific accounts
-- [ ] **Task 2.4.3:** Add fund performance tracking
-- [ ] **Task 2.4.4:** Create fund management interface
-- [ ] **Task 2.4.5:** Implement management fee calculations
-- [ ] **Task 2.4.6:** Add fund comparison features
-- [ ] **Task 2.4.7:** Implement fund reporting
+### 2.4 Transaction Processing
+- [ ] **Task 2.4.1:** Create transaction recording system
+- [ ] **Task 2.4.2:** Implement transaction categorization
+- [ ] **Task 2.4.3:** Add transaction search and filtering
+- [ ] **Task 2.4.4:** Create transaction history view
+- [ ] **Task 2.4.5:** Implement bulk transaction import
+- [ ] **Task 2.4.6:** Add transaction export functionality
+- [ ] **Task 2.4.7:** Implement transaction reconciliation
+- [ ] **Task 2.4.8:** Implement bank feed ingestion: webhooks, REST fallback, SFTP/OFX/CSV uploads
+- [ ] **Task 2.4.9:** Implement normalization and deduplication pipeline for raw bank feeds
+- [ ] **Task 2.4.10:** Enqueue and process vectorization jobs for transactions (real-time + batch)
+
+### 2.5 Fund Management
+- [ ] **Task 2.5.1:** Create fund CRUD operations
+- [ ] **Task 2.5.2:** Implement fund-specific accounts
+- [ ] **Task 2.5.3:** Add fund performance tracking
+- [ ] **Task 2.5.4:** Create fund management interface
+- [ ] **Task 2.5.5:** Implement management fee calculations
+- [ ] **Task 2.5.6:** Add fund comparison features
+- [ ] **Task 2.5.7:** Implement fund reporting
 
 ---
 
@@ -234,14 +243,14 @@
 ### Sprint Tasks
 - [ ] **Task 2.1.6:** Implement account import/export functionality
 - [x] **Task 2.1.7:** Add account templates for common setups
-- [ ] **Task 2.2.6:** Add entry templates and recurring entries
-- [ ] **Task 2.2.7:** Implement entry approval workflow
-- [ ] **Task 2.3.5:** Implement bulk transaction import
-- [ ] **Task 2.3.6:** Add transaction export functionality
-- [ ] **Task 2.3.7:** Implement transaction reconciliation
-- [ ] **Task 2.4.5:** Implement management fee calculations
-- [ ] **Task 2.4.6:** Add fund comparison features
-- [ ] **Task 2.4.7:** Implement fund reporting
+- [ ] **Task 2.3.6:** Add entry templates and recurring entries
+- [ ] **Task 2.3.7:** Implement entry approval workflow
+- [ ] **Task 2.4.5:** Implement bulk transaction import
+- [ ] **Task 2.4.6:** Add transaction export functionality
+- [ ] **Task 2.4.7:** Implement transaction reconciliation
+- [ ] **Task 2.5.5:** Implement management fee calculations
+- [ ] **Task 2.5.6:** Add fund comparison features
+- [ ] **Task 2.5.7:** Implement fund reporting
 
 ### Sprint Deliverables
 - [ ] Enhanced Chart of Accounts with import/export

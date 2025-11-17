@@ -1,46 +1,163 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Plus, Trash2, Save, Check, AlertCircle } from 'lucide-react';
+import { Plus, Trash2, Save, Check, AlertCircle, Link2, ChevronsUpDown } from 'lucide-react';
 import { Badge } from './ui/badge';
-import { useAccounting } from '../lib/AccountingContext';
-import { JournalEntry, JournalLine } from '../lib/accounting-store';
 import { Alert, AlertDescription } from './ui/alert';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
+import { Checkbox } from './ui/checkbox';
+import { ScrollArea } from './ui/scroll-area';
+import { apiClient, Account, JournalEntry, JournalEntryCreate, Transaction } from '../lib/api-client';
 
 interface FormLine {
   id: string;
-  accountCode: string;
+  accountId: number | null;
   description: string;
   company: string;
   debit: string;
   credit: string;
+  linkedTransactionIds: number[];
+}
+
+interface TransactionMultiSelectProps {
+  transactions: Transaction[];
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
+  isLoading?: boolean;
+}
+
+function TransactionMultiSelect({ transactions, selectedIds, onChange, isLoading }: TransactionMultiSelectProps) {
+  const [open, setOpen] = useState(false);
+
+  const toggleId = (id: number) => {
+    if (selectedIds.includes(id)) {
+      onChange(selectedIds.filter((existing) => existing !== id));
+    } else {
+      onChange([...selectedIds, id]);
+    }
+  };
+
+  const selectedLabels = transactions.filter((txn) => selectedIds.includes(txn.id));
+
+  return (
+    <div className="space-y-2">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full justify-between"
+            disabled={isLoading}
+          >
+            <span className="flex items-center gap-2">
+              <Link2 className="w-4 h-4" />
+              {selectedIds.length > 0
+                ? `${selectedIds.length} linked`
+                : isLoading
+                  ? 'Loading transactions...'
+                  : 'Link transactions'}
+            </span>
+            <ChevronsUpDown className="w-4 h-4 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-72 p-0" align="start">
+          <Command>
+            <CommandInput placeholder="Search transactions" />
+            <CommandList>
+              <CommandEmpty>No transactions found.</CommandEmpty>
+              <CommandGroup>
+                <ScrollArea className="max-h-60">
+                  {transactions.map((txn) => (
+                    <CommandItem key={txn.id} onSelect={() => toggleId(txn.id)}>
+                      <Checkbox checked={selectedIds.includes(txn.id)} className="mr-2" />
+                      <div>
+                        <p className="text-sm text-gray-900">
+                          #{txn.id} · {txn.provider || 'Txn'}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {txn.description || 'No description'}
+                        </p>
+                      </div>
+                    </CommandItem>
+                  ))}
+                </ScrollArea>
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {selectedLabels.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {selectedLabels.map((txn) => (
+            <Badge key={txn.id} variant="secondary" className="text-xs">
+              #{txn.id} · {txn.provider || 'Txn'}
+            </Badge>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function NewJournalEntry() {
-  const { accounts, addJournalEntry, validateEntry, journalEntries } = useAccounting();
   const [entryDate, setEntryDate] = useState(new Date().toISOString().split('T')[0]);
   const [description, setDescription] = useState('');
   const [fund, setFund] = useState('');
   const [company, setCompany] = useState('');
   const [lines, setLines] = useState<FormLine[]>([
-    { id: '1', accountCode: '', description: '', company: '', debit: '', credit: '' },
-    { id: '2', accountCode: '', description: '', company: '', debit: '', credit: '' },
+    { id: '1', accountId: null, description: '', company: '', debit: '', credit: '', linkedTransactionIds: [] },
+    { id: '2', accountId: null, description: '', company: '', debit: '', credit: '', linkedTransactionIds: [] },
   ]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [isTxnLoading, setIsTxnLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lastEntry, setLastEntry] = useState<JournalEntry | null>(null);
+
+  useEffect(() => {
+    const fetchAccounts = async () => {
+      try {
+        const data = await apiClient.listAccounts(0, 1000);
+        setAccounts(data);
+      } catch (err) {
+        console.error('Failed to load accounts for journal entry form', err);
+        setValidationError('Unable to load accounts. Please try again later.');
+      }
+    };
+
+    const fetchTransactions = async () => {
+      try {
+        setIsTxnLoading(true);
+        const data = await apiClient.getTransactions(100, 0);
+        setTransactions(data);
+      } catch (err) {
+        console.error('Failed to load transactions for linking', err);
+      } finally {
+        setIsTxnLoading(false);
+      }
+    };
+
+    fetchAccounts();
+    fetchTransactions();
+  }, []);
 
   const addLine = () => {
     setLines([...lines, { 
       id: Date.now().toString(), 
-      accountCode: '', 
+      accountId: null, 
       description: '', 
       company: '', 
       debit: '', 
-      credit: '' 
+      credit: '',
+      linkedTransactionIds: [],
     }]);
   };
 
@@ -50,7 +167,7 @@ export function NewJournalEntry() {
     }
   };
 
-  const updateLine = (id: string, field: keyof FormLine, value: string) => {
+  const updateLine = (id: string, field: keyof FormLine, value: string | number | number[] | null) => {
     setLines(lines.map(line =>
       line.id === id ? { ...line, [field]: value } : line
     ));
@@ -62,72 +179,66 @@ export function NewJournalEntry() {
     return { totalDebits, totalCredits, difference: totalDebits - totalCredits };
   };
 
-  const handleSaveDraft = () => {
-    const journalEntry = createJournalEntry('draft');
-    const validation = validateEntry(journalEntry);
-    
-    if (!validation.valid) {
-      setValidationError(validation.error || 'Invalid entry');
-      return;
+  const buildPayload = (status: 'draft' | 'posted'): JournalEntryCreate | null => {
+    if (!fund && !company) {
+      setValidationError('Please select a fund or company before saving the journal entry.');
+      return null;
     }
 
-    addJournalEntry(journalEntry);
-    setValidationError(null);
-    setSuccessMessage('Journal entry saved as draft!');
-    setTimeout(() => {
-      setSuccessMessage(null);
-      resetForm();
-    }, 2000);
-  };
+    const preparedLines = lines
+      .filter(line => line.accountId && (line.debit || line.credit))
+      .map((line, index) => {
+        const parsedIds = Array.isArray(line.linkedTransactionIds)
+          ? line.linkedTransactionIds.filter((val) => typeof val === 'number' && val > 0)
+          : [];
 
-  const handlePost = () => {
-    const journalEntry = createJournalEntry('posted');
-    const validation = validateEntry(journalEntry);
-    
-    if (!validation.valid) {
-      setValidationError(validation.error || 'Invalid entry');
-      return;
-    }
-
-    addJournalEntry(journalEntry);
-    setValidationError(null);
-    setSuccessMessage('Journal entry posted successfully!');
-    setTimeout(() => {
-      setSuccessMessage(null);
-      resetForm();
-    }, 2000);
-  };
-
-  const createJournalEntry = (status: 'draft' | 'posted'): JournalEntry => {
-    const nextNumber = journalEntries.length + 1;
-    const year = new Date(entryDate).getFullYear();
-    
-    const journalLines: JournalLine[] = lines
-      .filter(line => line.accountCode && (line.debit || line.credit))
-      .map(line => {
-        const account = accounts.find(a => a.code === line.accountCode);
         return {
-          id: line.id,
-          accountCode: line.accountCode,
-          accountName: account?.name || '',
-          debit: parseFloat(line.debit) || 0,
-          credit: parseFloat(line.credit) || 0,
-          description: line.description
+          line_number: index + 1,
+          account_id: line.accountId as number,
+          debit: line.debit ? parseFloat(line.debit) : undefined,
+          credit: line.credit ? parseFloat(line.credit) : undefined,
+          memo: line.description || undefined,
+          source_transaction_ids: parsedIds.length ? parsedIds : undefined,
         };
       });
 
+    if (preparedLines.length < 2) {
+      setValidationError('Journal entry must have at least two lines with accounts selected.');
+      return null;
+    }
+
     return {
-      id: `JE-${year}-${String(nextNumber).padStart(3, '0')}`,
-      date: entryDate,
-      description,
-      company,
-      fund,
-      lines: journalLines,
+      description: description || undefined,
+      entry_date: new Date(entryDate).toISOString(),
+      fund: fund || undefined,
+      company: company || undefined,
       status,
-      createdBy: 'Sarah Chen',
-      createdAt: new Date().toISOString(),
-      ...(status === 'posted' && { postedAt: new Date().toISOString() })
+      lines: preparedLines,
     };
+  };
+
+  const submitEntry = async (status: 'draft' | 'posted') => {
+    const payload = buildPayload(status);
+    if (!payload) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setValidationError(null);
+    try {
+      const response = await apiClient.createJournalEntry(payload);
+      setSuccessMessage(status === 'draft' ? 'Journal entry saved as draft!' : 'Journal entry posted successfully!');
+      setLastEntry(response);
+      setTimeout(() => {
+        setSuccessMessage(null);
+        resetForm();
+      }, 2000);
+    } catch (err: any) {
+      const message = err?.response?.data?.detail || err?.message || 'Unable to save journal entry';
+      setValidationError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const resetForm = () => {
@@ -136,22 +247,29 @@ export function NewJournalEntry() {
     setFund('');
     setCompany('');
     setLines([
-      { id: '1', accountCode: '', description: '', company: '', debit: '', credit: '' },
-      { id: '2', accountCode: '', description: '', company: '', debit: '', credit: '' },
+      { id: '1', accountId: null, description: '', company: '', debit: '', credit: '', linkedTransactionIds: [] },
+      { id: '2', accountId: null, description: '', company: '', debit: '', credit: '', linkedTransactionIds: [] },
     ]);
   };
 
   const totals = calculateTotals();
   const isBalanced = Math.abs(totals.difference) < 0.01;
+  const hasEntityContext = Boolean(fund || company);
 
-  // Group accounts by type for better selection
-  const accountsByType = accounts.reduce((acc, account) => {
-    if (!acc[account.type]) {
-      acc[account.type] = [];
-    }
-    acc[account.type].push(account);
-    return acc;
-  }, {} as Record<string, typeof accounts>);
+  const entityWarning = !hasEntityContext
+    ? 'Select a fund or company—journal entries must be tied to an entity.'
+    : null;
+
+  const accountsByType = useMemo(() => {
+    return accounts.reduce((acc, account) => {
+      const key = account.account_type;
+      if (!acc[key]) {
+        acc[key] = [] as Account[];
+      }
+      acc[key].push(account);
+      return acc;
+    }, {} as Record<string, Account[]>);
+  }, [accounts]);
 
   return (
     <div className="p-8">
@@ -167,10 +285,12 @@ export function NewJournalEntry() {
         </Alert>
       )}
 
-      {validationError && (
+      {(validationError || entityWarning) && (
         <Alert className="mb-6 bg-red-50 border-red-200">
           <AlertCircle className="h-4 w-4 text-red-600" />
-          <AlertDescription className="text-red-800">{validationError}</AlertDescription>
+          <AlertDescription className="text-red-800">
+            {validationError || entityWarning}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -247,16 +367,17 @@ export function NewJournalEntry() {
               <div className="col-span-3">Account</div>
               <div className="col-span-3">Description</div>
               <div className="col-span-2">Company</div>
-              <div className="col-span-2 text-right">Debit</div>
-              <div className="col-span-2 text-right">Credit</div>
+              <div className="col-span-2">Linked Transactions</div>
+              <div className="col-span-1 text-right">Debit</div>
+              <div className="col-span-1 text-right">Credit</div>
             </div>
 
             {lines.map((line) => (
               <div key={line.id} className="grid grid-cols-12 gap-4 items-start">
                 <div className="col-span-3">
                   <Select 
-                    value={line.accountCode} 
-                    onValueChange={(value) => updateLine(line.id, 'accountCode', value)}
+                    value={line.accountId ? String(line.accountId) : undefined} 
+                    onValueChange={(value) => updateLine(line.id, 'accountId', Number(value))}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select account" />
@@ -266,8 +387,8 @@ export function NewJournalEntry() {
                         <div key={type}>
                           <div className="px-2 py-1.5 text-xs text-gray-500 uppercase">{type}s</div>
                           {accts.map((account) => (
-                            <SelectItem key={account.code} value={account.code}>
-                              {account.code} - {account.name}
+                            <SelectItem key={account.id} value={String(account.id)}>
+                              {account.code || account.id} - {account.name}
                             </SelectItem>
                           ))}
                         </div>
@@ -298,6 +419,14 @@ export function NewJournalEntry() {
                   </Select>
                 </div>
                 <div className="col-span-2">
+                  <TransactionMultiSelect
+                    transactions={transactions}
+                    selectedIds={line.linkedTransactionIds}
+                    onChange={(ids) => updateLine(line.id, 'linkedTransactionIds', ids)}
+                    isLoading={isTxnLoading}
+                  />
+                </div>
+                <div className="col-span-1">
                   <Input
                     type="number"
                     placeholder="0.00"
@@ -307,7 +436,7 @@ export function NewJournalEntry() {
                     step="0.01"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="col-span-1">
                   <Input
                     type="number"
                     placeholder="0.00"
@@ -363,13 +492,13 @@ export function NewJournalEntry() {
       </Card>
 
       <div className="flex gap-4">
-        <Button variant="outline" onClick={handleSaveDraft}>
+        <Button variant="outline" onClick={() => submitEntry('draft')} disabled={!hasEntityContext || isSubmitting}>
           <Save className="w-4 h-4 mr-2" />
           Save as Draft
         </Button>
         <Button 
-          onClick={handlePost}
-          disabled={!isBalanced}
+          onClick={() => submitEntry('posted')}
+          disabled={!isBalanced || !hasEntityContext || isSubmitting}
           className="bg-blue-600 hover:bg-blue-700"
         >
           <Check className="w-4 h-4 mr-2" />
@@ -379,6 +508,12 @@ export function NewJournalEntry() {
           Clear Form
         </Button>
       </div>
+
+      {lastEntry && (
+        <div className="mt-6 text-sm text-gray-600">
+          Last entry ID: JE#{lastEntry.id} ({lastEntry.status})
+        </div>
+      )}
     </div>
   );
 }
