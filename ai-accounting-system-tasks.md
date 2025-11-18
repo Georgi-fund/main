@@ -58,29 +58,28 @@
 - [x] **Task 2.1.6:** Implement account import/export functionality (CSV/JSON, validation, error handling, UI)
 - [x] **Task 2.1.7:** Add account templates for common setups
 
-### 2.2 General Ledger Go-Live
+### 2.2 General Ledger Go-Live ✅ COMPLETE
 - [x] **Task 2.2.1:** Build ledger aggregation endpoint (account/date range filters, pagination, running balances)
 - [x] **Task 2.2.2:** Add posting & fund filters plus drill-through metadata (linking transactions and journal entries)
-- [ ] **Task 2.2.3:** Wire `GeneralLedger` frontend view to new API with virtualization and loading states
- - [x] **Task 2.2.3:** Wire `GeneralLedger` frontend view to new API with virtualization and loading states
- - [x] **Task 2.2.4:** Implement ledger export/download (CSV/PDF) and print-friendly formatting
- - [x] **Task 2.2.5:** Create automated ledger integrity checks (trial balance tie-out, regression tests, seed data validation)
- - [x] **Task 2.2.6:** Document GL workflows and provide runbook for go-live verification
+- [x] **Task 2.2.3:** Wire `GeneralLedger` frontend view to new API with virtualization and loading states
+- [x] **Task 2.2.4:** Implement ledger export/download (CSV/PDF) and print-friendly formatting
+- [x] **Task 2.2.5:** Create automated ledger integrity checks (trial balance tie-out, regression tests, seed data validation)
+- [x] **Task 2.2.6:** Document GL workflows and provide runbook for go-live verification
 
 ### 2.3 Journal Entries System
 - [x] **Task 2.3.1:** Create journal entry CRUD operations
 - [x] **Task 2.3.2:** Implement multi-line entry support
-- [ ] **Task 2.3.3:** Add automatic balancing validation
-- [ ] **Task 2.3.4:** Create frontend journal entry form
+- [x] **Task 2.3.3:** Add automatic balancing validation (backend enforces debits=credits; UI shows balance status + warnings)
+- [x] **Task 2.3.4:** Create frontend journal entry form (NewJournalEntry component with transaction linking)
 - [ ] **Task 2.3.5:** Implement entry posting functionality
 - [ ] **Task 2.3.6:** Add entry templates and recurring entries
 - [ ] **Task 2.3.7:** Implement entry approval workflow
 
 ### 2.4 Transaction Processing
-- [ ] **Task 2.4.1:** Create transaction recording system
+- [x] **Task 2.4.1:** Create transaction recording system (basic CRUD endpoints exist)
 - [ ] **Task 2.4.2:** Implement transaction categorization
-- [ ] **Task 2.4.3:** Add transaction search and filtering
-- [ ] **Task 2.4.4:** Create transaction history view
+- [x] **Task 2.4.3:** Add transaction search and filtering (backend list endpoint with filters)
+- [x] **Task 2.4.4:** Create transaction history view (API client + drilldown in GL)
 - [ ] **Task 2.4.5:** Implement bulk transaction import
 - [ ] **Task 2.4.6:** Add transaction export functionality
 - [ ] **Task 2.4.7:** Implement transaction reconciliation
@@ -96,6 +95,13 @@
 - [ ] **Task 2.5.5:** Implement management fee calculations
 - [ ] **Task 2.5.6:** Add fund comparison features
 - [ ] **Task 2.5.7:** Implement fund reporting
+
+### 2.6 Core Testing & Quality
+- [x] **Task 2.6.1:** Implement backend integrity checks (trial balance, ledger regression, seed validation)
+- [ ] **Task 2.6.2:** Add unit tests for CRUD operations (accounts, journal entries, transactions)
+- [ ] **Task 2.6.3:** Create integration tests for ledger aggregation and drilldown
+- [ ] **Task 2.6.4:** Add frontend component tests for key UI (GeneralLedger, NewJournalEntry)
+- [ ] **Task 2.6.5:** Implement API contract testing (OpenAPI validation)
 
 ---
 

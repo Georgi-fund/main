@@ -260,6 +260,10 @@ export function NewJournalEntry() {
     ? 'Select a fund or company—journal entries must be tied to an entity.'
     : null;
 
+  const balanceWarning = !isBalanced && lines.some(line => line.debit || line.credit)
+    ? `Entry is out of balance by $${Math.abs(totals.difference).toFixed(2)}. Debits must equal credits before posting.`
+    : null;
+
   const accountsByType = useMemo(() => {
     return accounts.reduce((acc, account) => {
       const key = account.account_type;
@@ -285,11 +289,11 @@ export function NewJournalEntry() {
         </Alert>
       )}
 
-      {(validationError || entityWarning) && (
+      {(validationError || entityWarning || balanceWarning) && (
         <Alert className="mb-6 bg-red-50 border-red-200">
           <AlertCircle className="h-4 w-4 text-red-600" />
           <AlertDescription className="text-red-800">
-            {validationError || entityWarning}
+            {validationError || entityWarning || balanceWarning}
           </AlertDescription>
         </Alert>
       )}
